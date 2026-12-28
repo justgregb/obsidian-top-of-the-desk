@@ -40,6 +40,6 @@ Attestations are created by GitHub Actions, not by a local build. After download
 
 Local SHA-256 checksums remain in `dist/0.9.67-SHA256SUMS.txt`, outside the asset directory. They are not uploaded to releases. Previous releases retain their historical assets and verification records.
 
-The vault-enumeration recommendation is intentional: Add to desk must list supported files and folders, and Daily notes needs a case-insensitive fallback. See [Storage and privacy](PRIVACY.md). It is not a claim that the plugin sends file paths elsewhere.
+The vault-enumeration recommendation still applies to the shared file and folder picker. Daily note uses a targeted path lookup. See [Storage and privacy](PRIVACY.md). It is not a claim that the plugin sends file paths elsewhere.
 
 Historical 0.9.51 results remain in `verification/0.9.51.json`.

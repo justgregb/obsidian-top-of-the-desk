@@ -13,6 +13,8 @@ The release handoff contains only original demo material and source/build files.
 
 ## File discovery
 
-Add to desk reads the vault’s loaded file/folder index to offer all supported sources. That sorted index is shared and cached until a file or folder is created, renamed, or deleted. Typing into the picker and changing appearance do not rescan the vault. Daily notes tries an exact path lookup first, then uses a cached Markdown path index for case-insensitive matching. These discovery operations use paths and file metadata; they do not read every note’s contents.
+Add to desk reads the vault’s loaded file/folder index to offer all supported sources. That sorted index is shared and cached until a file or folder is created, renamed, or deleted. Typing into the picker and changing appearance do not rescan the vault. These discovery operations use paths and file metadata.
+
+Daily note looks up the expected path directly. If the spelling differs only in capitalization, it checks names along that path and in the destination folder. It caches the last fallback result, including a missing note, until the path changes or a file or folder is created, renamed or deleted.
 
 Content previews and word counts read the notes needed by displayed items through Obsidian’s API and a shared read cache. The plugin does not transmit the vault index or note contents. The automated review will therefore still report vault enumeration as a capability; it is required for these features.

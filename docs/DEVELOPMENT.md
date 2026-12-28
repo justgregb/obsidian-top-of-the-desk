@@ -11,7 +11,7 @@ npm run build
 npm run package
 ```
 
-`npm test` runs 57 automated tests. `npm run build` typechecks before bundling; `npm run bundle` only bundles. `npm run package` checks coordinated versions, compatibility metadata, bundle banner, and description, then generates only the three runtime assets in `dist/<version>/`. Local SHA-256 checksums are written alongside that directory, never inside it.
+`npm test` runs 59 automated tests. `npm run build` typechecks before bundling; `npm run bundle` only bundles. `npm run package` checks coordinated versions, compatibility metadata, bundle banner, and description, then generates only the three runtime assets in `dist/<version>/`. Local SHA-256 checksums are written alongside that directory, never inside it.
 
 ## Desktop checks
 

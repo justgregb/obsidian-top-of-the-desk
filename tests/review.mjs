@@ -20,7 +20,7 @@ try {
     b.onLoad({ filter: /.*/, namespace: 'host' }, () => ({ contents: `
       export class Component {} export class Events {} export class Notice {} export class View {} export const Keymap = {};
       export class TFile { constructor(path) { this.path=path; this.name=path.split('/').pop(); this.basename=this.name.replace(/\\.[^.]+$/, ''); this.extension=path.split('.').pop(); } }
-      export class TFolder { constructor(path) { this.path=path; this.name=path; } }
+      export class TFolder { constructor(path, children=[]) { this.path=path; this.name=path.split('/').pop(); this.children=children; } }
       export function setTooltip() {}
     ` }));
   } }] });
@@ -53,14 +53,51 @@ try {
     await h.refresh();
     assert.equal(h.entries.length,1); assert.equal(h.entries[0].title,'Hello world'); assert.equal(h.entries[0].openedAt,now);
   });
+  await test('Daily notes resolve only the requested path and never enumerate the vault', () => {
+    const file = new TFile('Journal/2026/December.MD');
+    const month = new TFolder('Journal/2026', [file]);
+    const journal = new TFolder('Journal', [month]);
+    const unrelated = new TFolder('Archive');
+    Object.defineProperty(unrelated, 'children', { get() { assert.fail('Read unrelated folder'); } });
+    const rootNote = new TFile('Today.md');
+    const root = new TFolder('/', [unrelated, journal, rootNote]);
+    const vault = {
+      getFileByPath: path => path === file.path ? file : null,
+      getFolderByPath: path => [month, journal].find(folder => folder.path === path) ?? null,
+      getRoot: () => assert.fail('Exact parent should not require root lookup'),
+      getMarkdownFiles: () => assert.fail('Scanned all notes'),
+      getAllLoadedFiles: () => assert.fail('Built the picker index'),
+    };
+    const catalog = new SourceCatalog(vault);
+    assert.equal(catalog.note(file.path), file);
+    assert.equal(catalog.note('Journal/2026/december.md'), file);
+    vault.getRoot = () => root;
+    assert.equal(catalog.note('JOURNAL/2026/December.md'), file);
+    assert.equal(catalog.note('TODAY.md'), rootNote);
+    assert.equal(catalog.note('December.md'), null);
+    assert.equal(catalog.note('Journal/Today.md'), null);
+    assert.equal(catalog.note('Missing/Today.md'), null);
+  });
+  await test('Daily note misses and matches expire when the file catalog changes', () => {
+    const file = new TFile('Today.md');
+    const root = new TFolder('/');
+    let reads = 0;
+    const catalog = new SourceCatalog({getFileByPath: () => null, getRoot: () => { reads++; return root; }});
+    assert.equal(catalog.note('today.md'), null);
+    assert.equal(catalog.note('today.md'), null);
+    assert.equal(reads, 1);
+    root.children.push(file); catalog.invalidate();
+    assert.equal(catalog.note('today.md'), file);
+    assert.equal(catalog.note('today.md'), file);
+    assert.equal(reads, 2);
+    root.children.pop(); catalog.invalidate();
+    assert.equal(catalog.note('today.md'), null);
+  });
   await test('File choices enumerate only on first use and after explicit invalidation', () => {
-    let scans=0, noteScans=0;
+    let scans=0;
     const root=new TFolder('/'), note=new TFile('Draft.md'), pdf=new TFile('Paper.pdf'), unsupported=new TFile('Script.exe');
-    const vault={ getRoot:()=>root, getAllLoadedFiles:()=>{scans++;return [root,note,pdf,unsupported];}, getFileByPath:path=>path===note.path?note:null,
-      getMarkdownFiles:()=>{noteScans++;return [note];} };
+    const vault={ getRoot:()=>root, getAllLoadedFiles:()=>{scans++;return [root,note,pdf,unsupported];} };
     const catalog=new SourceCatalog(vault);
-    assert.equal(catalog.note('Draft.md'),note); assert.equal(scans+noteScans,0);
-    assert.equal(catalog.note('draft.md'),note); catalog.note('DRAFT.MD'); assert.equal(noteScans,1);
     assert.equal(catalog.all().length,3); catalog.all(); catalog.ofType('pdf'); catalog.ofType('pdf'); assert.equal(scans,1);
     catalog.invalidate(); catalog.all(); assert.equal(scans,2);
   });

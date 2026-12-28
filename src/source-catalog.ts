@@ -5,23 +5,35 @@ import { compareNames } from './ui';
 /** Shared file choices. Appearance changes never enumerate or sort the vault. */
 export class SourceCatalog {
   revision = 0;
-  private notePaths?: Map<string, TFile>;
+  private lastLookup?: { path: string; file: TFile | null };
   private files?: (TFile | TFolder)[];
   private types = new Map<SourceType, (TFile | TFolder)[]>();
   constructor(private vault: Vault) {}
-  invalidate(): void { this.revision++; this.files = undefined; this.notePaths = undefined; this.types.clear(); }
+  invalidate(): void { this.revision++; this.files = undefined; this.lastLookup = undefined; this.types.clear(); }
   note(path: string): TFile | null {
     const exact = this.vault.getFileByPath(path);
     if (exact) return exact;
-    if (!this.notePaths) {
-      this.notePaths = new Map();
-      for (const file of this.vault.getMarkdownFiles()) {
-        const key = file.path.toLowerCase();
-        // Preserve the original fallback's first-match behavior for case variants.
-        if (!this.notePaths.has(key)) this.notePaths.set(key, file);
+    // Daily notes polls even before today's file exists. Cache just that lookup.
+    if (this.lastLookup?.path === path) return this.lastLookup.file;
+    const file = this.noteIgnoringCase(path);
+    this.lastLookup = { path, file };
+    return file;
+  }
+  private noteIgnoringCase(path: string): TFile | null {
+    const parts = path.split('/');
+    const name = parts.pop()!.toLowerCase();
+    let folder = parts.length ? this.vault.getFolderByPath(parts.join('/')) : this.vault.getRoot();
+    if (!folder) {
+      // Only follow the configured path when a folder's capitalization differs.
+      folder = this.vault.getRoot();
+      for (const part of parts) {
+        const key = part.toLowerCase();
+        const match: TFolder | undefined = folder.children.find((child): child is TFolder => child instanceof TFolder && child.name.toLowerCase() === key);
+        if (!match) return null;
+        folder = match;
       }
     }
-    return this.notePaths.get(path.toLowerCase()) || null;
+    return folder.children.find((child): child is TFile => child instanceof TFile && child.name.toLowerCase() === name) ?? null;
   }
   all(): (TFile | TFolder)[] {
     if (!this.files) {
