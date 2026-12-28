@@ -122,6 +122,7 @@ export interface DeskSettings {
   putAwayItems: DeskItem[];
   openOnStartup: boolean;
   openOnNewTab: boolean;
+  openNotesInNewTab: boolean;
   pageTitle: string;
   scratchPath: string;
   widgets: Record<string, WidgetSettings>;
@@ -212,6 +213,7 @@ export function normalizeSettings(raw: unknown): DeskSettings {
     putAwayItems: normalizePutAwayItems(s.putAwayItems),
     openOnStartup: typeof s.openOnStartup === 'boolean' ? s.openOnStartup : false,
     openOnNewTab: typeof s.openOnNewTab === 'boolean' ? s.openOnNewTab : true,
+    openNotesInNewTab: s.openNotesInNewTab !== false,
     pageTitle: typeof s.pageTitle === 'string' ? stripControls(s.pageTitle).trim().slice(0, 100) : s.showHeading === false ? '' : 'Top of the Desk',
     scratchPath: safePath(s.scratchPath, 'md') || 'Desk scratchpad.md',
     toolbarActions: normalizeToolbarActions(s.toolbarActions),

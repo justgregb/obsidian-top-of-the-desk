@@ -144,19 +144,19 @@ export class DailyNoteStore {
       return null;
     } finally { this.busy = false; this.notify(); }
   }
-  async open(): Promise<void> {
+  async open(openFile: (file: TFile) => Promise<void>): Promise<void> {
     // Open the note the user is looking at, even when an earlier draft delays rollover.
     const store = this.store, path = this.path;
     if (store) {
       await store.flush();
       if (store.dirty) { new Notice('Save this draft as a new note before opening the original.'); return; }
       const file = this.app.vault.getFileByPath(path);
-      if (file) await this.app.workspace.getLeaf('tab').openFile(file);
+      if (file) await openFile(file);
       else new Notice(COPY.noteUnavailable);
       return;
     }
     const file = await this.ensure();
-    if (file) await this.app.workspace.getLeaf('tab').openFile(file);
+    if (file) await openFile(file);
   }
   async changed(path: string): Promise<void> {
     if (path !== this.path) return;

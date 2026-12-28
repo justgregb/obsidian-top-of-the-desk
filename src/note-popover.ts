@@ -1,4 +1,4 @@
-import { Component, Keymap, MarkdownRenderer, setIcon, setTooltip } from 'obsidian';
+import { Component, type ItemView, Keymap, MarkdownRenderer, setIcon, setTooltip } from 'obsidian';
 import type DeskPlugin from './main';
 import { COPY } from './copy';
 import { splitFrontmatter } from './model';
@@ -18,7 +18,7 @@ export class NotePopover extends Component {
   private stamp = '';
   private request = 0;
 
-  constructor(private plugin: DeskPlugin, private closed: (path: string, restoreFocus: boolean) => void) { super(); }
+  constructor(private plugin: DeskPlugin, private desk: ItemView, private closed: (path: string, restoreFocus: boolean) => void) { super(); }
 
   open(path: string, anchor: HTMLElement, originY = 0): void {
     if (this.path === path) { this.close(true); return; }
@@ -38,7 +38,9 @@ export class NotePopover extends Component {
     const actions = header.createDiv('tod-stack-popover-actions');
     const open = actions.createEl('button', { cls: 'tod-icon-button', attr: { 'aria-label': 'Open' } });
     setIcon(open, 'arrow-up-right'); setTooltip(open, 'Open');
-    open.onclick = event => { this.close(false); void this.plugin.openPath(path, event); };
+    const openNote = (event: MouseEvent) => { this.close(false); void this.plugin.openPath(path, event, this.desk); };
+    open.onclick = openNote;
+    open.onauxclick = event => { if (event.button === 1) { event.preventDefault(); openNote(event); } };
     const close = actions.createEl('button', { cls: 'tod-icon-button', attr: { 'aria-label': 'Close' } });
     setIcon(close, 'x'); setTooltip(close, 'Close'); close.onclick = () => this.close(true);
     const body = this.body = el.createDiv({ cls: 'tod-note-popover-body', attr: { role: 'document', tabindex: '0', 'aria-label': `${file.basename} preview` } });

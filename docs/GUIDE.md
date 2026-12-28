@@ -27,6 +27,12 @@ Use **Add to desk**, drag from Obsidian’s Files sidebar or Bookmarks, or use t
 
 Canvases, PDFs, audio, and URLs have one fixed compact size. Other items offer **Resize** (diagonal arrows), a small grid for choosing width and height. Two compact items and their gap fit in one half-height space; two half-height items fit in one standard-height space. The desk adapts to one, two, or four columns.
 
+## Open notes in the desk tab
+
+By default, opening a note from the desk creates a new tab. Turn off **Settings → Top of the Desk → Navigation → Open notes in a new tab** to replace the desk with the note. Use **Back** to return to the desk. A pinned desk stays open. Use Cmd-click on macOS, Ctrl-click on Windows or Linux, or middle-click to open a separate tab.
+
+The setting applies to note cards and their preview arrows, stacks, folders, Recently opened, Daily note and Scratchpad. Clicking a note title still previews it. **Last worked on** still reuses an existing note tab when available. **Open desk → In new tabs** independently controls what appears when you create a blank tab.
+
 ## Arrange and group
 
 Hover over an item or focus it with the keyboard to reveal its toolbar. On touch, use the ellipsis button for actions. In **Settings → Top of the Desk → Toolbar**, click icons to choose shortcuts and drag to reorder them. Hidden shortcuts stay dimmed so you can enable them again. Hover or focus an icon for its name, scope, and current state. For keyboard reordering, focus an icon and use the Left and Right arrow keys. Choices apply across the desk, and only relevant controls appear.

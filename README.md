@@ -28,6 +28,8 @@ Notes and folders have short previews. Bases keep their native view. Canvases, P
 2. Choose **Add to desk**, then select a file or folder. You can also paste a web address and press Enter.
 3. Drag headings to arrange the desk. Use **Edit** for names, appearance, and all other actions. Choose and reorder toolbar shortcuts in **Settings → Top of the Desk → Toolbar**. Select Edit alongside other shortcuts, or keep only Edit selected.
 
+Prefer to read notes in the desk tab? Turn off **Settings → Top of the Desk → Navigation → Open notes in a new tab**. Use **Back** to return to the desk.
+
 Adding an item does not move its source. **Remove from desk** leaves the original file untouched. Items already on the desk stay searchable; selecting one shows you where it is.
 
 [Read the full guide](docs/GUIDE.md) · [Try the demo](demo/README.md) · [See all screenshots](docs/SCREENSHOTS.md)
@@ -57,7 +59,7 @@ npm ci
 npm run bundle
 ```
 
-`npm run build` also typechecks; `npm run lint` checks source and CSS, and `npm test` runs 41 automated tests. Desktop integration, settings, and responsive-layout checks are recorded for each release. See [development notes](docs/DEVELOPMENT.md) and the [release checklist](docs/RELEASE-CHECKLIST.md) for verification details.
+`npm run build` also typechecks; `npm run lint` checks source and CSS, and `npm test` runs 57 automated tests. Desktop integration, settings, and responsive-layout checks are recorded for each release. See [development notes](docs/DEVELOPMENT.md) and the [release checklist](docs/RELEASE-CHECKLIST.md) for verification details.
 
 ## License
 

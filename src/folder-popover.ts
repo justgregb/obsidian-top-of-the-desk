@@ -1,4 +1,4 @@
-import { Component, TFolder, setIcon, setTooltip } from 'obsidian';
+import { Component, type ItemView, TFolder, setIcon, setTooltip } from 'obsidian';
 import type DeskPlugin from './main';
 import { itemWidgetId, widgetDefaults } from './model';
 import { FolderWidget } from './source-widgets';
@@ -25,7 +25,7 @@ export class FolderPopover extends Component {
   private count: HTMLElement | null = null;
   private dispose: (() => void) | null = null;
 
-  constructor(private plugin: DeskPlugin, private hooks: FolderPopoverHooks) { super(); }
+  constructor(private plugin: DeskPlugin, private desk: ItemView, private hooks: FolderPopoverHooks) { super(); }
 
   open(id: string, anchor: HTMLElement, originY = 0): void {
     if (this.id === id) { this.close(true); return; }
@@ -44,7 +44,7 @@ export class FolderPopover extends Component {
     const close = actions.createEl('button', { cls: 'tod-icon-button', attr: { 'aria-label': 'Close' } });
     setIcon(close, 'x'); setTooltip(close, 'Close'); close.onclick = () => this.close(true);
     const body = el.createDiv('tod-folder-popover-body');
-    this.browser = this.addChild(new FolderWidget(this.plugin, id, body, (row, link, path) => this.hooks.note(row, link, path), (row, link, path) => this.hooks.folder(row, link, path), null, () => this.close(false), () => this.position(), true));
+    this.browser = this.addChild(new FolderWidget(this.plugin, this.desk, id, body, (row, link, path) => this.hooks.note(row, link, path), (row, link, path) => this.hooks.folder(row, link, path), null, () => this.close(false), () => this.position(), true));
     const stopWatching = watchPopover(el, () => this.anchor, {
       close: restore => this.close(restore), position: () => this.position(), dragging: () => this.hooks.dragging()
     });

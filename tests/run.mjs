@@ -33,6 +33,17 @@ function fixture(initial = null) {
   return { store, get disk() { return disk; }, set disk(v) { disk = v; }, get recovery() { return recovery; }, get writes() { return writes; }, set fail(v) { fail = v; }, set gate(v) { gate = v; } };
 }
 
+await test('Note opening defaults to a new tab and persists independently of the new-tab home', () => {
+  for (const value of [undefined, null, 'false', 0, true]) {
+    assert.equal(normalizeSettings({openNotesInNewTab:value}).openNotesInNewTab, true);
+  }
+  for (const openOnNewTab of [true,false]) {
+    const saved = normalizeSettings({version:10,openOnNewTab,openNotesInNewTab:false});
+    const restored = normalizeSettings(JSON.parse(JSON.stringify(saved)));
+    assert.equal(restored.openNotesInNewTab, false);
+    assert.equal(restored.openOnNewTab, openOnNewTab);
+  }
+});
 await test('Page-heading visibility defaults on and persists when hidden', () => {
   assert.equal(normalizeSettings({}).pageTitle, 'Top of the Desk');
   const hidden = normalizeSettings({ showHeading: false });

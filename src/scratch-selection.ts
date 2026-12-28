@@ -1,4 +1,4 @@
-import { Modal } from 'obsidian';
+import { type ItemView, Modal } from 'obsidian';
 import type DeskPlugin from './main';
 import { safePath } from './model';
 import { setupDialogHeader } from './dialog-header';
@@ -7,7 +7,7 @@ import { setupDialogHeader } from './dialog-header';
 export class ScratchSelectionModal extends Modal {
   private release: () => void;
   private openNow = false;
-  constructor(private plugin: DeskPlugin, private text: string, private sourcePath: string, private restoreFocus?: () => void) {
+  constructor(private plugin: DeskPlugin, private desk: ItemView, private text: string, private sourcePath: string, private restoreFocus?: () => void) {
     super(plugin.app); this.release = plugin.trackWidgetDialog(this);
   }
   onOpen(): void {
@@ -38,7 +38,7 @@ export class ScratchSelectionModal extends Modal {
         await this.plugin.ensureParent(path);
         const file = await this.app.vault.create(path, this.text);
         if (pin.checked) this.plugin.pin(file.path);
-        if (this.openNow) { this.restoreFocus = undefined; this.close(); await this.plugin.openPath(file.path); }
+        if (this.openNow) { this.restoreFocus = undefined; this.close(); await this.plugin.openPath(file.path, undefined, this.desk); }
       } catch (cause) {
         console.error('Top of the Desk: could not create a note from Scratchpad', cause);
         if (this.openNow) { fail('Couldn’t create the note. Your selection is still in Scratchpad. Try again.'); submit.disabled = false; }

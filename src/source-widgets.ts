@@ -1,7 +1,7 @@
 import { fileSourceType, SOURCE_TYPES } from './source-types';
 import { CollectionSearch } from './collection-search';
 import { COPY } from './copy';
-import { Component, MarkdownRenderer, TFile, TFolder, setIcon, setTooltip } from 'obsidian';
+import { Component, type ItemView, MarkdownRenderer, TFile, TFolder, setIcon, setTooltip } from 'obsidian';
 import type DeskPlugin from './main';
 import { WidgetSettings } from './model';
 import { WidgetEmptyState } from './empty-state';
@@ -74,7 +74,7 @@ export class FolderWidget extends Component {
   private settings: WidgetSettings | null = null;
   private details: CollectionPreviewDetails | null = null;
 
-  constructor(private plugin: DeskPlugin, private id: string, private body: HTMLElement,
+  constructor(private plugin: DeskPlugin, private desk: ItemView, private id: string, private body: HTMLElement,
     private bindNote: (row: HTMLElement, link: HTMLElement, path: string) => void,
     private bindFolder?: (row: HTMLElement, link: HTMLElement, path: string) => void,
     private chooseSource: (() => void) | null = () => plugin.configureWidget(id),
@@ -197,13 +197,13 @@ export class FolderWidget extends Component {
       if (searching) identity.createSpan({ cls: 'tod-source-path', text: item.parent?.path === '/' ? 'Vault' : item.parent?.path || 'Vault' });
       button.onclick = event => {
         if (isFolder) this.browse(item.path, event.detail === 0);
-        else { this.onFileOpen?.(); void this.plugin.openPath(item.path, event); }
+        else { this.onFileOpen?.(); void this.plugin.openPath(item.path, event, this.desk); }
       };
       button.addEventListener('auxclick', event => {
         if (event.button !== 1 || isFolder) return;
         const file = vault.getFileByPath(item.path);
         if (!file) return;
-        event.preventDefault(); this.onFileOpen?.(); void this.plugin.openPath(item.path, event);
+        event.preventDefault(); this.onFileOpen?.(); void this.plugin.openPath(item.path, event, this.desk);
       });
       if (item instanceof TFile && fileSourceType(item.extension)) this.bindNote(row, button, item.path);
       else if (isFolder && this.bindFolder) this.bindFolder(row, button, item.path);

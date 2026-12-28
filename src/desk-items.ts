@@ -1,7 +1,7 @@
 import { DeskSource, sourceWidgetId, type WidgetGrid } from './widget-layout';
 import { fileSourceType, sourceWebName } from './source-types';
 import { COPY, openSourceLabel, formatCount } from './copy';
-import { Component, Notice, TFile, TFolder, parseLinktext, setIcon, setTooltip } from 'obsidian';
+import { Component, type ItemView, Notice, TFile, TFolder, parseLinktext, setIcon, setTooltip } from 'obsidian';
 import { deskSourcesForDrag, type NativeDraggable } from './native-source-drag';
 import type DeskPlugin from './main';
 import { itemWidgetId, widgetStackFor, widgetStackOwners, isCoverWidget, isVisibleWidget, DeskFolder, DeskStack, collectionCountVisibility, itemPaths } from './model';
@@ -15,7 +15,7 @@ import { createCardMetadata, syncCardMetadata } from './card-metadata';
 import { UndoOrigin, undoOrigin } from './undo-notice';
 import { DESK_ACTION_ICONS, setCollectionIcon } from './collection-icons';
 
-interface DeskItemHosts { host(id: string): HTMLElement | undefined; add: HTMLButtonElement; grid: WidgetGrid; beginMove(): void; }
+interface DeskItemHosts { desk: ItemView; host(id: string): HTMLElement | undefined; add: HTMLButtonElement; grid: WidgetGrid; beginMove(): void; }
 
 type Drag = DeskSource & { external?: boolean };
 type Drop = { id: string; path: string; after: boolean };
@@ -90,13 +90,13 @@ export class DeskItemsView extends Component {
       dragging: () => !!this.drag,
       finishDrag: () => this.pointer.cancel()
     }));
-    this.folderPopup = this.addChild(new FolderPopover(this.plugin, {
+    this.folderPopup = this.addChild(new FolderPopover(this.plugin, this.hosts.desk, {
       note: (row, link, path) => this.bindSourceFile(row, link, path),
       folder: (row, link, path) => this.bindSourceFolder(row, link, path),
       dragging: () => !!this.drag,
       closed: (id, restoreFocus) => { this.markOpenItems(); if (restoreFocus) this.focus(`folder:${id}`); }
     }));
-    this.notePopup = this.addChild(new NotePopover(this.plugin, (path, restoreFocus) => {
+    this.notePopup = this.addChild(new NotePopover(this.plugin, this.hosts.desk, (path, restoreFocus) => {
       this.markOpenItems();
       if (restoreFocus && !this.focus(`open:${path}`)) this.body.closest<HTMLElement>('.tod-view')?.focus({ preventScroll: true });
     }));
@@ -449,11 +449,11 @@ export class DeskItemsView extends Component {
     if (file) {
       const open = this.button(actions, 'arrow-up-right', openSourceLabel('note'), `open-source:${path}`, () => {});
       open.addClass('tod-open-source', 'tod-open-note');
-      open.onclick = event => { event.stopPropagation(); this.notePopup.close(false); void this.plugin.openPath(path, event); };
+      open.onclick = event => { event.stopPropagation(); this.notePopup.close(false); void this.plugin.openPath(path, event, this.hosts.desk); };
       open.addEventListener('auxclick', event => {
         if (event.button !== 1) return;
         event.preventDefault(); event.stopPropagation(); this.notePopup.close(false);
-        void this.plugin.app.workspace.getLeaf('tab').openFile(file);
+        void this.plugin.openPath(path, event, this.hosts.desk);
       });
     }
     return card;
@@ -478,7 +478,7 @@ export class DeskItemsView extends Component {
 
   private previewNote(path: string, anchor: HTMLElement, event: MouseEvent, close: boolean): void {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      this.notePopup.close(false); void this.plugin.openPath(path, event); return;
+      this.notePopup.close(false); void this.plugin.openPath(path, event, this.hosts.desk); return;
     }
     if (close) { this.notePopup.close(true); this.markOpenItems(); return; }
     this.popup.close(false); this.folderPopup.close(false);
@@ -504,10 +504,10 @@ export class DeskItemsView extends Component {
     button.onclick = event => {
       event.stopPropagation();
       if (button.closest('.tod-stack-popover')) this.popup.close(false);
-      void this.plugin.openPath(path, event);
+      void this.plugin.openPath(path, event, this.hosts.desk);
     };
     button.addEventListener('auxclick', event => {
-      if (event.button === 1 && file) { event.preventDefault(); event.stopPropagation(); if (button.closest('.tod-stack-popover')) this.popup.close(false); this.notePopup.close(false); void this.plugin.openPath(path, event); }
+      if (event.button === 1 && file) { event.preventDefault(); event.stopPropagation(); if (button.closest('.tod-stack-popover')) this.popup.close(false); this.notePopup.close(false); void this.plugin.openPath(path, event, this.hosts.desk); }
     });
     return button;
   }
@@ -579,7 +579,7 @@ export class DeskItemsView extends Component {
       button.onclick = event => {
         event.stopPropagation(); this.dismiss();
         const path = button!.dataset.resumePath;
-        if (path) void this.plugin.resumePath(path, event);
+        if (path) void this.plugin.resumePath(path, event, this.hosts.desk);
       };
     }
     const path = this.lastWorkedPath;

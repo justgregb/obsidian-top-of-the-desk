@@ -925,20 +925,27 @@ export default class DeskPlugin extends Plugin {
   recordWork(path: string): void {
     if (this.lastWorked.record(path)) this.refreshSoon({ widgets: [], content: false, markers: true });
   }
-  async openPath(path: string, event?: MouseEvent | KeyboardEvent): Promise<void> {
+  async openPath(path: string, event?: MouseEvent | KeyboardEvent, desk?: ItemView): Promise<void> {
     const file = this.app.vault.getFileByPath(path);
     if (!file) { new Notice('This file is no longer available.'); return; }
-    try { await this.app.workspace.getLeaf(event && 'button' in event && event.button === 1 ? 'tab' : event ? Keymap.isModEvent(event) : false).openFile(file); }
-    catch (error) {
+    try {
+      const pane = Keymap.isModEvent(event);
+      const fromDesk = !!desk && file.extension.toLowerCase() === 'md';
+      // A delayed open (for example after flushing a draft) must never replace a different view.
+      const reuse = fromDesk && !pane && !this.settings.openNotesInNewTab &&
+        desk.leaf.view === desk && desk.containerEl.isConnected && !desk.leaf.getViewState().pinned;
+      const leaf = reuse ? desk.leaf : this.app.workspace.getLeaf(pane || (fromDesk ? 'tab' : false));
+      await leaf.openFile(file, reuse ? { active: true } : undefined);
+    } catch (error) {
       console.error('Top of the Desk: could not open file', error);
       new Notice('Couldn’t open this file. Try again.');
     }
   }
-  async resumePath(path: string, event?: MouseEvent | KeyboardEvent): Promise<void> {
-    if (event && Keymap.isModEvent(event)) { await this.openPath(path, event); return; }
+  async resumePath(path: string, event: MouseEvent | KeyboardEvent, desk: ItemView): Promise<void> {
+    if (Keymap.isModEvent(event)) { await this.openPath(path, event, desk); return; }
     const leaf = this.app.workspace.getLeavesOfType('markdown').find(leaf => (leaf.view as { file?: TFile }).file?.path === path);
     if (leaf) { await this.app.workspace.revealLeaf(leaf); return; }
-    await this.openPath(path, event);
+    await this.openPath(path, event, desk);
   }
   async revealFolder(path: string): Promise<void> {
     const folder = path === '/' ? this.app.vault.getRoot() : this.app.vault.getAbstractFileByPath(path);
@@ -951,7 +958,7 @@ export default class DeskPlugin extends Plugin {
     try { await files.revealInFolder(folder); this.recordFolderOpen(path); }
     catch (error) { console.error('Top of the Desk: folder reveal failed', error); new Notice('Couldn’t show this folder in the file explorer.'); }
   }
-  async openScratchpad(): Promise<void> {
+  async openScratchpad(event?: MouseEvent | KeyboardEvent, desk?: ItemView): Promise<void> {
     await this.scratch.flush();
     const path = this.settings.scratchPath;
     if (!this.app.vault.getAbstractFileByPath(path)) {
@@ -959,7 +966,7 @@ export default class DeskPlugin extends Plugin {
       try { await this.ensureParent(path); await this.app.vault.create(path, ''); }
       catch { new Notice('Couldn’t create the scratchpad note. Try again.'); return; }
     }
-    await this.openPath(path);
+    await this.openPath(path, event, desk);
   }
   async saveScratchCopy(): Promise<void> {
     const text = this.scratch.text, original = this.settings.scratchPath.replace(/\.md$/i, '');
@@ -1146,6 +1153,7 @@ class DeskView extends ItemView {
     });
 
     this.deskItems = this.addChild(new DeskItemsView(this.plugin, this.widgetsEl, {
+      desk: this,
       host: id => this.widgets.get(itemWidgetId(id))?.body,
       add: this.addDeskButton,
       grid: this.widgetGrid,
@@ -1313,7 +1321,7 @@ class DeskView extends ItemView {
     if (config.type === 'base') widget.source = this.addChild(new BaseWidget(this.plugin, id, widget.body,
       (host, path) => this.deskItems.bindBaseLinks(host, path)));
     if (isCompactSourceType(config.type) || config.type === 'image') widget.source = this.addChild(new SourceCardWidget(this.plugin, id, widget.body));
-    if (config.type === 'folder' && !isCoverWidget(config)) widget.source = this.addChild(new FolderWidget(this.plugin, id, widget.body,
+    if (config.type === 'folder' && !isCoverWidget(config)) widget.source = this.addChild(new FolderWidget(this.plugin, this, id, widget.body,
       (row, link, path) => this.deskItems.bindSourceFile(row, link, path),
       (row, link, path) => this.deskItems.bindSourceFolder(row, link, path)));
   }
@@ -1338,8 +1346,8 @@ class DeskView extends ItemView {
       if (config.path) void this.plugin.openPath(config.path, event);
       else this.plugin.configureWidget(id);
     } else if (config.type === 'folder') void this.plugin.revealFolder(config.path);
-    else if (config.type === 'daily') void this.plugin.daily.open();
-    else if (config.type === 'scratchpad') void this.plugin.openScratchpad();
+    else if (config.type === 'daily') void this.plugin.daily.open(file => this.plugin.openPath(file.path, event, this));
+    else if (config.type === 'scratchpad') void this.plugin.openScratchpad(event, this);
   }
 
   private createOpenSourceButton(parent: HTMLElement, id: string, label: string): HTMLButtonElement {
@@ -1348,7 +1356,7 @@ class DeskView extends ItemView {
     button.type = 'button';
     button.onauxclick = event => {
       const type = this.plugin.settings.widgets[id]?.type;
-      if (event.button === 1 && type && isSourceWidgetType(type)) {
+      if (event.button === 1 && type && (isSourceWidgetType(type) || type === 'daily' || type === 'scratchpad')) {
         event.preventDefault(); this.openWidgetSource(id, event);
       }
     };
@@ -1385,7 +1393,7 @@ class DeskView extends ItemView {
       } else title = titleButton.createSpan({ text: WIDGET_NAMES[key] });
       if (!sourceCard) setIcon(titleButton.createSpan({ cls: 'tod-open-icon', attr: { 'aria-hidden': 'true' } }), 'arrow-up-right');
       titleButton.onclick = event => this.openWidgetSource(id, event);
-      if (sourceCard) titleButton.onauxclick = event => {
+      if (sourceCard || key === 'daily' || key === 'scratchpad') titleButton.onauxclick = event => {
         if (event.button === 1) { event.preventDefault(); this.openWidgetSource(id, event); }
       };
       setTooltip(titleButton, openSourceLabel(key));
@@ -1521,7 +1529,7 @@ class DeskView extends ItemView {
       selectionButton.onmousedown = event => event.preventDefault();
       selectionButton.onclick = () => {
         const text = input.selectedText();
-        if (text.trim()) new ScratchSelectionModal(this.plugin, text, this.plugin.settings.scratchPath, () => input.focus()).open();
+        if (text.trim()) new ScratchSelectionModal(this.plugin, this, text, this.plugin.settings.scratchPath, () => input.focus()).open();
       };
     }
     const status = body.createDiv({ cls: 'tod-note-status', attr: { role: 'status', 'aria-live': 'polite' } });
@@ -1746,10 +1754,10 @@ class DeskView extends ItemView {
         if (!symbol.firstElementChild) setIcon(symbol, 'file');
         const identity = button.createSpan('tod-list-identity'); identity.createSpan({ text: entry.name, cls: 'tod-recent-title' });
         if (ambiguous) identity.createSpan({ text: `${SOURCE_TYPES[entry.sourceKind].name} · ${source.parent?.path === '/' ? 'Vault' : source.parent?.path || 'Vault'}`, cls: 'tod-source-path' });
-        button.onclick = event => { if (entry.kind === 'folder') void this.plugin.revealFolder(path); else void this.plugin.openPath(path, event); };
+        button.onclick = event => { if (entry.kind === 'folder') void this.plugin.revealFolder(path); else void this.plugin.openPath(path, event, this); };
         button.addEventListener('auxclick', event => {
           const current = this.app.vault.getFileByPath(path);
-          if (event.button === 1 && current) { event.preventDefault(); void this.plugin.openPath(path, event); }
+          if (event.button === 1 && current) { event.preventDefault(); void this.plugin.openPath(path, event, this); }
         });
         if (entry.sourceKind === 'note') this.deskItems.bindSourceNote(row, button, path, { showLastWorked: false });
         else if (entry.sourceKind === 'folder') this.deskItems.bindSourceFolder(row, button, path, { showLastWorked: false });
@@ -1882,6 +1890,15 @@ class DeskSettingTab extends PluginSettingTab {
             plugin.settings.openOnNewTab = value; plugin.changed({ widgets: [], content: false }); plugin.scheduleNewTabHome();
           }));
         } },
+      ] },
+      { type: 'group', heading: 'Navigation', items: [
+        { name: 'Open notes in a new tab', aliases: ['Open notes in the same tab'],
+          desc: 'Turn off to open notes in the desk tab. Pinned desks always stay open.',
+          render: setting => {
+            setting.addToggle(toggle => toggle.setValue(plugin.settings.openNotesInNewTab).onChange(value => {
+              plugin.settings.openNotesInNewTab = value; plugin.changed({ widgets: [], content: false });
+            }));
+          } },
       ] },
       { type: 'group', heading: 'Toolbar', items: [
         { name: 'Controls and order', aliases: ['Toolbar order', ...TOOLBAR_ACTIONS.map(action => action.label)],

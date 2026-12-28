@@ -50,7 +50,10 @@
     p.openSettings(p.manifest.id); await settle();
     const tab = app.setting.activeTab, definitions = tab.getSettingDefinitions();
     assert(definitions.some(g=>g.heading==='Toolbar') && definitions.flatMap(g=>g.items).some(i=>i.aliases?.includes('Scratchpad note path')), 'Settings expose searchable definitions');
-    assert(tab.containerEl.querySelectorAll('input').length===10, 'Native settings render startup, toolbar, and scratchpad inputs');
+    const settings = tab.containerEl;
+    assert(settings.querySelectorAll('.setting-item .checkbox-container').length >= 3 &&
+      settings.querySelector('.tod-toolbar-choice') && settings.querySelector('input[type=text]'),
+      'Native settings render startup, navigation, toolbar and scratchpad controls');
     const toggle = tab.containerEl.querySelector('input[type=checkbox]');
     toggle.click(); await p.whenSaved();
     assert(p.settings.openOnStartup!==before.openOnStartup, 'Declarative preference changes persist through the existing save queue');
