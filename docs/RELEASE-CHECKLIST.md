@@ -1,5 +1,11 @@
 # Release verification
 
+## 0.9.67 — Open notes in the desk tab
+
+The new **Navigation** setting defaults to opening notes in a new tab. Turn it off to reuse the desk tab. Pinned desks stay open.
+
+The feature build passed 32 navigation checks in a separate demo vault on macOS with Obsidian 1.16.2. These covered both settings, Back, split views, pinned desks, modifier clicks and middle-clicks. Both values survived a plugin reload. The same build passed 52 integration, 24 interface and 110 toolbar checks. The automated suite now contains 57 tests.
+
 ## 0.9.66 — Toolbar preferences and performance
 
 Adds configurable toolbar visibility and order, a more compact Edit dialog, and tracking for revisited web tabs. All controls, including Edit, can be hidden. Right-click and keyboard access keep Edit available.
@@ -25,14 +31,14 @@ Current results are recorded in `verification/0.9.52.json`. Windows, Linux, scre
 ## Publishing
 
 1. Push the verified source to `main` and confirm the Check workflow passes.
-2. Push tag `0.9.66` on that source commit, without a `v` prefix.
+2. Push tag `0.9.67` on that source commit, without a `v` prefix.
 3. The Prepare release workflow validates the version, installs locked dependencies, lints, tests, builds, verifies the committed bundle, and packages the three runtime files.
 4. GitHub Actions generates provenance attestations for those exact assets and creates a **draft** release containing only `main.js`, `manifest.json`, and `styles.css`.
 5. Verify the draft assets and attestations, then publish it. Do not replace files from an already published tag; use a new version for changes.
 
 Attestations are created by GitHub Actions, not by a local build. After downloading a release asset, verify it with `gh attestation verify main.js --repo justgregb/obsidian-top-of-the-desk` (repeat for the other assets).
 
-Local SHA-256 checksums remain in `dist/0.9.66-SHA256SUMS.txt`, outside the asset directory. They are not uploaded to releases. Previous releases retain their historical assets and verification records.
+Local SHA-256 checksums remain in `dist/0.9.67-SHA256SUMS.txt`, outside the asset directory. They are not uploaded to releases. Previous releases retain their historical assets and verification records.
 
 The vault-enumeration recommendation is intentional: Add to desk must list supported files and folders, and Daily notes needs a case-insensitive fallback. See [Storage and privacy](PRIVACY.md). It is not a claim that the plugin sends file paths elsewhere.
 
