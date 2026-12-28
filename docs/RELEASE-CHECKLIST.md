@@ -1,5 +1,9 @@
 # Release verification
 
+## 0.9.68 — Daily note lookup
+
+The Daily note change passed nine checks in an isolated demo vault on macOS with Obsidian 1.16.2. The checks covered exact paths, differences in capitalization, missing notes, creation and renaming. No lookup called `getMarkdownFiles()`, `getFiles()` or `getAllLoadedFiles()`. The automated suite includes 59 tests.
+
 ## 0.9.67 — Open notes in the desk tab
 
 The new **Navigation** setting defaults to opening notes in a new tab. Turn it off to reuse the desk tab. Pinned desks stay open.
@@ -31,14 +35,14 @@ Current results are recorded in `verification/0.9.52.json`. Windows, Linux, scre
 ## Publishing
 
 1. Push the verified source to `main` and confirm the Check workflow passes.
-2. Push tag `0.9.67` on that source commit, without a `v` prefix.
+2. Push tag `0.9.68` on that source commit, without a `v` prefix.
 3. The Prepare release workflow validates the version, installs locked dependencies, lints, tests, builds, verifies the committed bundle, and packages the three runtime files.
 4. GitHub Actions generates provenance attestations for those exact assets and creates a **draft** release containing only `main.js`, `manifest.json`, and `styles.css`.
 5. Verify the draft assets and attestations, then publish it. Do not replace files from an already published tag; use a new version for changes.
 
 Attestations are created by GitHub Actions, not by a local build. After downloading a release asset, verify it with `gh attestation verify main.js --repo justgregb/obsidian-top-of-the-desk` (repeat for the other assets).
 
-Local SHA-256 checksums remain in `dist/0.9.67-SHA256SUMS.txt`, outside the asset directory. They are not uploaded to releases. Previous releases retain their historical assets and verification records.
+Local SHA-256 checksums remain in `dist/0.9.68-SHA256SUMS.txt`, outside the asset directory. They are not uploaded to releases. Previous releases retain their historical assets and verification records.
 
 The vault-enumeration recommendation still applies to the shared file and folder picker. Daily note uses a targeted path lookup. See [Storage and privacy](PRIVACY.md). It is not a claim that the plugin sends file paths elsewhere.
 

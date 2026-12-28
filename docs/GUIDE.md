@@ -2,7 +2,7 @@
 
 A quiet Obsidian home for the files, websites, and writing tools you want within reach.
 
-Version **0.9.67** · Requires desktop Obsidian **1.14.4 or later**. Tested on macOS with Obsidian **1.16.2**. Mobile is excluded. Windows and Linux were not tested.
+Version **0.9.68** · Requires desktop Obsidian **1.14.4 or later**. Tested on macOS with Obsidian **1.16.2**. Mobile is excluded. Windows and Linux were not tested.
 
 ## Make it yours
 

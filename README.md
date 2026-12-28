@@ -50,7 +50,7 @@ Top of the Desk does not fetch website previews or add an external service. Webs
 
 Download `main.js`, `manifest.json`, and `styles.css` from the [GitHub release](https://github.com/justgregb/obsidian-top-of-the-desk/releases/latest). Put the three files in `.obsidian/plugins/top-of-the-desk/` inside your vault, then enable **Top of the Desk** in Community plugins. To update, replace those three files and reload the plugin; keep your existing `data.json`.
 
-Version **0.9.67** requires desktop Obsidian **1.14.4 or later**. We tested the new setting on macOS with Obsidian 1.16.2. Windows and Linux have not been tested. Mobile is excluded from this release. It is not yet listed in the Community directory.
+Version **0.9.68** requires desktop Obsidian **1.14.4 or later**. We tested Daily note lookup on macOS with Obsidian 1.16.2. Windows and Linux have not been tested. Mobile is excluded from this release. It is not yet listed in the Community directory.
 
 ## Development
 
