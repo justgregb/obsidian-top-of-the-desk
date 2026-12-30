@@ -1,56 +1,58 @@
 # Top of the Desk
 
-Keep notes, files, websites, and writing tools together on a customizable desk.
+Open a new tab in Obsidian and you’ll see your desk. You can put a draft next to the PDF you keep reopening, even if they’re in different folders.
 
-Bring the things you’re working on together in Obsidian: a draft, a reading list, today’s note, and the references you keep returning to.
+![A draft beside a stack of notes, a reading list and today’s note](images/01-desk-light.png)
 
-Add notes, folders, Bases, canvases, PDFs, audio, images, and websites. Arrange them your way, group related notes into stacks, and keep a scratchpad close for passing thoughts. Everything stays in its original place in your vault.
+## Get started
 
-Return to recently opened items, continue your daily writing, and see your writing activity—all from your desk.
+In Obsidian 1.14.4 or later on desktop, go to **Settings → Community plugins → Browse**. Search for **Top of the Desk**, then install and enable it.
 
-![A personal desk with notes, a stack, a reading Base, daily writing, activity, recent items, and media](images/01-desk-light.png)
+Click the desk icon in the ribbon or run **Top of the Desk: Open desk** from the command palette. To change when it opens automatically, go to **Settings → Top of the Desk → Open desk**.
 
-## Make room for your work
+Drag a file or folder from the Files sidebar, or choose **Add to desk** and search for it. To add a website, paste its address into the search box and press Enter.
 
-- **Bring your sources together.** Add notes, folders, Bases, canvases, PDFs, audio, images, and websites. Search in **Add to desk**, paste a link, or drag an item from the Files sidebar.
-- **Arrange it your way.** Drag a heading to move an item. Resize where it is useful, group related notes into a stack, or keep several tools in one place and switch between them.
-- **Keep writing close.** Capture a thought in Scratchpad or write in today's daily note. Both use ordinary Markdown files.
-- **Pick up where you left off.** Recently opened brings supported sources together under Today and Earlier, covering the last seven local calendar days. Last worked on takes you back to your most recently edited eligible note.
-- **See your writing take shape.** Writing activity shows net words added or removed each day, starting when you enable it.
+If an item is already on the desk, selecting it shows you where it is. **Remove from desk** leaves the file in its original folder.
 
-Notes and folders have short previews. Bases keep their native view. Canvases, PDFs, and websites are compact links; audio includes a small player, and images can have a larger preview.
+## Arrange your desk
 
-![Browse the notes in a stack without leaving the desk](images/03-note-stack.png)
+Drag an item by its heading to move it. Drop one note onto another to make a stack. Click the stack to browse the notes.
 
-## Start with a few things
+![A stack open on the desk with a preview of each note](images/03-note-stack.png)
 
-1. Open **Top of the Desk** from the ribbon or the **Open desk** command.
-2. Choose **Add to desk**, then select a file or folder. You can also paste a web address and press Enter.
-3. Drag headings to arrange the desk. Use **Edit** for names, appearance, and all other actions. Choose and reorder toolbar shortcuts in **Settings → Top of the Desk → Toolbar**. Select Edit alongside other shortcuts, or keep only Edit selected.
+Click a note’s title to preview it or the arrow to open it. To open files in the desk tab, turn off **Settings → Top of the Desk → Navigation → Open files in a new tab**. Use **Back** to return.
 
-Prefer to open files in the desk tab? Turn off **Settings → Top of the Desk → Navigation → Open files in a new tab**. Use **Back** to return to the desk.
+You can browse a Base, play audio and preview images on the desk. Canvases, PDFs and websites appear as links.
 
-Adding an item does not move its source. **Remove from desk** leaves the original file untouched. Items already on the desk stay searchable; selecting one shows you where it is.
+**Edit** shows all the actions for an item, including **Resize** when available. Choose and reorder shortcuts in **Settings → Top of the Desk → Toolbar**.
 
-[Read the full guide](docs/GUIDE.md) · [Try the demo](demo/README.md) · [See all screenshots](docs/SCREENSHOTS.md)
+## Write on the desk
 
-## Light or dark
+Write in your daily note or jot something down in **Scratchpad**. Both are Markdown files in your vault. To turn a paragraph into a separate note, select it in Scratchpad and choose **Create note**. The original text stays in Scratchpad.
 
-The desk follows Obsidian's appearance and accent colour.
+**Writing activity** shows your net word count for each day, starting when you add it to the desk.
 
-![The same desk in Obsidian's dark appearance](images/02-desk-dark.png)
+## Pick up where you left off
 
-## Your files stay yours
+Open another note to check a detail and **Last worked on** still points to your draft. It tracks edits to notes on the desk, including those in stacks and folders.
 
-Scratchpad and Daily note edit regular Markdown files. Other desk items are references to existing sources. Layout preferences are saved in the plugin's `data.json`; recent history, writing activity, and draft recovery use vault-scoped local Obsidian storage.
+**Recently opened** lists the files, folders and websites you opened today and in the previous six days.
 
-Top of the Desk does not fetch website previews or add an external service. Websites open through Obsidian's Web viewer. See [storage and privacy](docs/PRIVACY.md).
+![The desk in dark mode](images/02-desk-dark.png)
 
-## Install manually
+The desk follows Obsidian’s theme and accent colour. The screenshots use the [demo vault](demo/README.md) with sample writing totals and history.
 
-Download `main.js`, `manifest.json`, and `styles.css` from the [GitHub release](https://github.com/justgregb/obsidian-top-of-the-desk/releases/latest). Put the three files in `.obsidian/plugins/top-of-the-desk/` inside your vault, then enable **Top of the Desk** in Community plugins. To update, replace those three files and reload the plugin; keep your existing `data.json`.
+[Full guide](docs/GUIDE.md) · [More screenshots](docs/SCREENSHOTS.md)
 
-Version **0.9.69** requires desktop Obsidian **1.14.4 or later**. We tested file navigation on macOS with Obsidian 1.16.2. Windows and Linux have not been tested. Mobile is excluded from this release. It is not yet listed in the Community directory.
+## Privacy
+
+The plugin saves your layout in `data.json`. Obsidian stores recent history, writing totals and draft recovery data locally for each vault. Websites open in Web viewer. The plugin doesn’t fetch website previews or use an external service. [Storage and privacy](docs/PRIVACY.md)
+
+## Manual installation
+
+Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/justgregb/obsidian-top-of-the-desk/releases/latest). Put them in `.obsidian/plugins/top-of-the-desk/` inside your vault, then enable the plugin. To update, replace only those three files and reload the plugin. Keep `data.json` for your settings.
+
+We tested file navigation in 0.9.69 on macOS with Obsidian 1.16.2. We haven’t tested Windows or Linux. The plugin is desktop only.
 
 ## Development
 
@@ -59,10 +61,8 @@ npm ci
 npm run bundle
 ```
 
-`npm run build` also typechecks; `npm run lint` checks source and CSS, and `npm test` runs 61 automated tests. Desktop integration, settings, and responsive-layout checks are recorded for each release. See [development notes](docs/DEVELOPMENT.md) and the [release checklist](docs/RELEASE-CHECKLIST.md) for verification details.
+See the [development notes](docs/DEVELOPMENT.md) for build commands and tests, and the [release checklist](docs/RELEASE-CHECKLIST.md) for results.
 
 ## License
 
-Released under the [MIT License](LICENSE). See [third-party notices](THIRD-PARTY-NOTICES.md) for embedded-editor attribution.
-
-*Screenshots use the included fictional demo vault. Writing totals and recent history are seeded examples, not measured usage. The interface is captured directly from Obsidian.*
+[MIT License](LICENSE) · [Third-party notices for the embedded editor](THIRD-PARTY-NOTICES.md)

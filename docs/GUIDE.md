@@ -1,20 +1,22 @@
 # Top of the Desk
 
-A quiet Obsidian home for the files, websites, and writing tools you want within reach.
+You can use the desk as your start page in Obsidian. Keep a draft beside your reading list and write in today’s note without leaving the desk.
 
 Version **0.9.69** · Requires desktop Obsidian **1.14.4 or later**. Tested on macOS with Obsidian **1.16.2**. Mobile is excluded. Windows and Linux were not tested.
 
-## Make it yours
+## Get started
 
-Open **Top of the Desk** from the ribbon or run **Open desk** from the command palette. Click the desk title to rename it; leave it blank to hide it. **Restore desk title** is available in **Add to desk**.
+Run **Top of the Desk: Open desk** from the command palette or click the desk icon in the ribbon. To open the desk automatically, go to **Settings → Top of the Desk → Open desk** and turn on **On startup**, **In new tabs** or both.
 
-The top row provides Obsidian’s available actions for creating a note, Base or canvas, finding a file, and opening Web viewer. **Add to desk** stays at the end of that row. Actions appear or disappear as their core plugins are enabled or disabled.
+Click the title to rename the desk. Leave it blank to hide it. To bring it back, choose **Add to desk → Restore desk title**.
 
-Add any of these sources:
+The top row has shortcuts to create a note, Base or canvas, find a file and open Web viewer. You’ll see the shortcuts for the core plugins you’ve enabled. **Add to desk** is always at the end of the row.
+
+## Add files, folders and websites
 
 | Source | On the desk |
 | --- | --- |
-| Note | A title, short excerpt, and folder path. Click to preview; use the arrow to open it. |
+| Note | Click the title to preview the note or the arrow to open it. An excerpt and the folder path appear below the title. |
 | Folder | A cover or a browsable list. Notes stay in their original folders. |
 | Base | A native Base view, with an optional heading and toolbar. |
 | Canvas | A compact link that opens the canvas. |
@@ -23,9 +25,15 @@ Add any of these sources:
 | Image | A fitted preview with adjustable width and height. |
 | URL | A compact link that opens Web viewer. The site name appears only when it adds context. |
 
-Use **Add to desk**, drag from Obsidian’s Files sidebar or Bookmarks, or use the action beside a **Recently opened** entry. Selecting a file or folder adds it immediately using its existing name and default view. Paste an HTTP or HTTPS address into the Add search and press Enter to add it directly; Web viewer history entries also add immediately. The empty search puts up to eight recent items first, followed by Actions and all other items. Sources already on the desk remain searchable and show **On desk**; selecting one reveals its existing location, including inside a stack. Existing sources are revealed instead of duplicated. Change the name or Base view later in **Edit**. **Add current file to desk** works with supported file types from the command palette. A locator icon means **Show on desk** for an item already there; an outward arrow opens its source. Adding a source keeps a reference; it does not move the original file.
+Choose **Add to desk** and search for a file or folder. Before you type, you’ll see up to eight recent items, followed by Actions and the rest of the list. Select a file to add it with its current name and default view. You can change the name or choose a different Base view in **Edit**.
 
-Canvases, PDFs, audio, and URLs have one fixed compact size. Other items offer **Resize** (diagonal arrows), a small grid for choosing width and height. Two compact items and their gap fit in one half-height space; two half-height items fit in one standard-height space. The desk adapts to one, two, or four columns.
+You can also drag a file or folder from Files or Bookmarks, use the button beside a **Recently opened** entry or run **Add current file to desk** from the command palette.
+
+To add a website, paste an HTTP or HTTPS address into the search box and press Enter, or choose a page from your Web viewer history.
+
+If you see **On desk**, choosing that result takes you to the existing item, even inside a stack. The locator icon does the same thing. The outward arrow opens the original file. Adding a file or removing it from the desk leaves it in its original folder.
+
+The desk fits one, two or four columns depending on the width of your window. Click **Resize** (the diagonal arrows) to choose an item’s width and height on a grid. Canvases, PDFs, audio and links to websites have a fixed size. Two of these fit in the space of a half-height item, including the gap. Two half-height items fit in the space of a standard one.
 
 ## Open files in the desk tab
 
@@ -72,6 +80,8 @@ Supported audio extensions: `mp3`, `wav`, `m4a`, `3gp`, `flac`, `ogg`, `oga`, `o
 
 ## Install and update
 
-Place `main.js`, `manifest.json`, and `styles.css` in `.obsidian/plugins/top-of-the-desk/`, then enable the plugin in Obsidian’s Community plugins settings. To update, replace those three files and reload the plugin. Keep your existing `data.json`.
+Open **Settings → Community plugins → Browse**, search for **Top of the Desk**, then install and enable it.
+
+For a manual installation, put `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/justgregb/obsidian-top-of-the-desk/releases/latest) in `.obsidian/plugins/top-of-the-desk/`, then enable the plugin in Obsidian’s Community plugins settings. To update, replace those three files and reload the plugin. Keep your existing `data.json`.
 
 This version retains settings schema 10. Older desks migrate automatically, preserving source references and responsive positions. Keep a copy of the previous runtime files and `data.json` before updating; restoring both is necessary when rolling back a schema migration.

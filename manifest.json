@@ -3,7 +3,7 @@
   "name": "Top of the Desk",
   "version": "0.9.69",
   "minAppVersion": "1.14.4",
-  "description": "Keep notes, files, websites, and writing tools together on a customizable desk.",
+  "description": "A start page for the notes, files and links you use most, with a scratchpad and your daily note.",
   "author": "Greg B.",
   "isDesktopOnly": true
 }

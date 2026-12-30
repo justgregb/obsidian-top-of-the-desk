@@ -2,7 +2,7 @@
   "name": "top-of-the-desk",
   "version": "0.9.69",
   "private": true,
-  "description": "Keep notes, files, websites, and writing tools together on a customizable desk.",
+  "description": "A start page for the notes, files and links you use most, with a scratchpad and your daily note.",
   "scripts": {
     "build": "tsc --noEmit && node esbuild.config.mjs",
     "test": "node tests/run.mjs && node tests/release.mjs && node tests/review.mjs && node tests/web-history.mjs",

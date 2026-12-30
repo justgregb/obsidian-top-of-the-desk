@@ -1,20 +1,16 @@
-# Release copy
+# Top of the Desk
 
-## Short description
+## Plugin listing
 
-Keep notes, files, websites, and writing tools together on a customizable desk.
+A start page for the notes, files and links you use most, with a scratchpad and your daily note.
 
-Bring the things you’re working on together in Obsidian: a draft, a reading list, today’s note, and the references you keep returning to.
+## GitHub About
 
-Add notes, folders, Bases, canvases, PDFs, audio, images, and websites. Arrange them your way, group related notes into stacks, and keep a scratchpad close for passing thoughts. Everything stays in its original place in your vault.
+A start page for Obsidian that keeps your notes and references alongside a scratchpad and your daily note.
 
-Return to recently opened items, continue your daily writing, and see your writing activity—all from your desk.
+## README introduction
 
-## Compact metadata description
-
-Keep notes, files, websites, and writing tools together on a customizable desk.
-
-Use the opening sentence in the plugin manifest and GitHub repository description. The full approved description above is used in the README and release notes.
+Open a new tab in Obsidian and you’ll see your desk. You can put a draft next to the PDF you keep reopening, even if they’re in different folders.
 
 ## Suggested GitHub topics
 
