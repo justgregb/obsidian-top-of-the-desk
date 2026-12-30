@@ -12,6 +12,7 @@ export function syncCardMetadata(metadata: HTMLElement): void {
   if (!footer?.hasClass('tod-card-footer')) return;
   const actions = footer.querySelector('.tod-metadata-actions');
   const visible = (element: Element | null) => !!element && Array.from(element.children).some(child => !child.hasAttribute('hidden'));
-  footer.toggleClass('has-no-actions', !visible(actions));
-  footer.toggleClass('is-empty', !visible(metadata) && !visible(actions));
+  const hasActions = visible(actions);
+  footer.classList.toggle('has-no-actions', !hasActions);
+  footer.classList.toggle('is-empty', !hasActions && !visible(metadata));
 }

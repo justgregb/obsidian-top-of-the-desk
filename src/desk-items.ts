@@ -10,7 +10,7 @@ import { PointerDrag } from './pointer-drag';
 import { CoverLayout } from './cover-layout';
 import { FolderPopover } from './folder-popover';
 import { NotePopover } from './note-popover';
-import { compareNames, updateBounds, updateText, updateTooltip } from './ui';
+import { compareNames, updateAttribute, updateBounds, updateHidden, updateText, updateTooltip } from './ui';
 import { createCardMetadata, syncCardMetadata } from './card-metadata';
 import { UndoOrigin, undoOrigin } from './undo-notice';
 import { DESK_ACTION_ICONS, setCollectionIcon } from './collection-icons';
@@ -37,7 +37,6 @@ export class DeskItemsView extends Component {
   private dragSource: HTMLElement | null = null;
   private stopped = false;
   private rendered = new Map<string, { signature: string; el: HTMLElement }>();
-  private signature = '';
   private lastWorkedPath: string | null = null;
   private popoverPress: { key: string; close: boolean } | null = null;
   private clearNativeDrop: () => void = () => {};
@@ -64,7 +63,7 @@ export class DeskItemsView extends Component {
       begin: (drag, source) => {
         this.hosts.beginMove(); this.notePopup.close(false);
         this.drag = drag; this.dragSource = source; source.addClass('is-dragging');
-        this.body.toggleClass('is-dragging-note', drag.kind === 'note');
+        this.body.classList.toggle('is-dragging-note', drag.kind === 'note');
         this.clearNativeDrop();
         this.hosts.grid.beginSourceMove(drag);
       },
@@ -264,13 +263,7 @@ export class DeskItemsView extends Component {
     const owner = sourceWidgetId(this.plugin.settings, source);
     const root = owner && (widgetStackFor(this.plugin.settings, owner) || owner);
     const onDesk = !!root && !!this.plugin.settings.widgets[root]?.enabled;
-    const state = String(onDesk);
-    if (button.dataset.sourceState === state) return;
-    button.dataset.sourceState = state;
-    setIcon(button, onDesk ? DESK_ACTION_ICONS.showOnDesk : 'plus');
-    updateTooltip(button, onDesk ? COPY.showOnDesk : COPY.addToDesk);
-    button.setAttribute('aria-label', onDesk ? COPY.showOnDesk : COPY.addToDesk);
-    button.setAttribute('aria-description', onDesk ? 'Drag to move it.' : 'Drag to choose a position.');
+    this.updateSourceAction(button, onDesk);
   }
 
   /** Read membership when activated; a reused row must never keep an old Add action. */
@@ -326,40 +319,45 @@ export class DeskItemsView extends Component {
     });
   }
 
-  render(force = false, affected?: ReadonlySet<string>): void {
+  render(force = false, affected?: ReadonlySet<string>, owners = widgetStackOwners(this.plugin.settings)): void {
     // Background updates must not interrupt a drag.
     if (this.isDragging || this.stopped) return;
-    const owners = widgetStackOwners(this.plugin.settings);
     const items = this.plugin.settings.items.filter(item => { const config = this.plugin.settings.widgets[itemWidgetId(item.id)]; return config && isVisibleWidget(this.plugin.settings, itemWidgetId(item.id), owners) && isCoverWidget(config); });
-    const updates = affected && !force ? items.filter(item => affected.has(item.id) || !this.rendered.get(item.id)?.el.isConnected) : items;
     this.lastWorkedPath = this.plugin.lastWorked.current(this.plugin.settings.items);
-    const folders = updates.filter((item): item is DeskFolder => item.type === 'folder');
     const folderNotes = new Map<string, TFile[] | undefined>();
-    for (const item of folders) {
-      const folder = this.folder(item.path), visibility = collectionCountVisibility(item);
-      folderNotes.set(item.id, folder && (visibility.showNoteCount || visibility.showWordCount || !item.description?.trim()) ? this.plugin.folderNotes(folder) : undefined);
-    }
-    // Retain unrelated content stamps; a targeted Edit does not inspect every folder or note.
-    const stamps = new Map(items.map(item => [item.id, this.rendered.get(item.id)?.signature || '']));
-    for (const item of updates) {
-      const details = item.type === 'folder'
-        ? [!!this.folder(item.path), folderNotes.get(item.id)?.map(file => collectionCountVisibility(item).showWordCount
-          ? [file.path, this.plugin.wordCountStamp(file)] : file.path)]
-        : itemPaths(item).map(path => {
+    const stamps = new Map<string, string>();
+    let unchanged = !force && items.length === this.rendered.size;
+    for (const item of items) {
+      const previous = this.rendered.get(item.id);
+      if (!force && previous?.el.isConnected && previous.el.parentElement === this.hosts.host(item.id)) {
+        // A targeted update can reuse the complete stamp of an unrelated card.
+        if (affected && !affected.has(item.id)) { stamps.set(item.id, previous.signature); continue; }
+      } else unchanged = false;
+      const visibility = item.type === 'note' ? null : collectionCountVisibility(item);
+      let details: unknown;
+      if (item.type === 'folder') {
+        const folder = this.folder(item.path);
+        const notes = folder && (visibility?.showNoteCount || visibility?.showWordCount || !item.description?.trim())
+          ? this.plugin.folderNotes(folder) : undefined;
+        folderNotes.set(item.id, notes);
+        details = [!!folder, notes?.map(file => visibility?.showWordCount ? [file.path, this.plugin.wordCountStamp(file)] : file.path)];
+      } else {
+        details = itemPaths(item).map(path => {
           const file = this.plugin.app.vault.getFileByPath(path);
-          return file ? [path, item.type === 'note' ? this.plugin.previewStamp(file) : collectionCountVisibility(item).showWordCount ? this.plugin.wordCountStamp(file) : true] : [path, null];
+          return file ? [path, item.type === 'note' ? this.plugin.previewStamp(file) : visibility?.showWordCount ? this.plugin.wordCountStamp(file) : true] : [path, null];
         });
-      stamps.set(item.id, JSON.stringify([item, details, this.plugin.settings.widgets[itemWidgetId(item.id)]?.title]));
+      }
+      const stamp = JSON.stringify([item, details, this.plugin.settings.widgets[itemWidgetId(item.id)]?.title]);
+      stamps.set(item.id, stamp);
+      if (stamp !== previous?.signature) unchanged = false;
     }
-    const signature = JSON.stringify([...stamps]);
-    if (!force && signature === this.signature && [...this.rendered.values()].every(entry => entry.el.isConnected)) {
+    if (unchanged) {
       if (this.popup?.id) this.popup.reanchor(this.itemAnchor(this.popup.id));
       if (this.folderPopup?.id) this.folderPopup.update(this.itemAnchor(this.folderPopup.id));
       this.updateNotePreview();
       this.markLastWorked();
       return;
     }
-    this.signature = signature;
     const active = this.body.ownerDocument.activeElement as HTMLElement | null;
     const focus = active && this.body.contains(active) ? active.dataset.focusKey : undefined;
     const focusedCard = active?.closest<HTMLElement>('.tod-widget');
@@ -401,8 +399,10 @@ export class DeskItemsView extends Component {
   }
   refreshMarkers(): void {
     if (this.stopped || this.isDragging) return;
-    this.lastWorkedPath = this.plugin.lastWorked.current(this.plugin.settings.items);
-    this.markLastWorked();
+    const path = this.plugin.lastWorked.current(this.plugin.settings.items);
+    if (this.lastWorkedPath === path) return;
+    this.lastWorkedPath = path;
+    this.markLastWorked(false);
   }
 
   private button(parent: HTMLElement, icon: string, label: string, key: string, run: (event: MouseEvent) => void): HTMLButtonElement {
@@ -519,12 +519,12 @@ export class DeskItemsView extends Component {
   private markOpenItems(): void {
     for (const root of Array.from(this.grid.querySelectorAll<HTMLElement>('.tod-note-cover'))) {
       const opened = root.dataset.notePath === this.notePopup?.path;
-      root.toggleClass('is-open', opened);
+      root.classList.toggle('is-open', opened);
       root.querySelector('[data-note-preview]')?.setAttribute('aria-expanded', String(opened));
     }
     for (const root of Array.from(this.grid.querySelectorAll<HTMLElement>('.tod-stack, .tod-desk-folder'))) {
       const opened = root.dataset.itemId === this.popup?.id || root.dataset.itemId === this.folderPopup?.id;
-      root.toggleClass('is-open', opened);
+      root.classList.toggle('is-open', opened);
       const symbol = root.querySelector<HTMLElement>('.tod-stack-symbol');
       if (symbol) setCollectionIcon(symbol, root.hasClass('tod-desk-folder') ? 'folder' : 'stack', opened);
       root.querySelectorAll('[aria-haspopup="dialog"]').forEach(button => button.setAttribute('aria-expanded', String(opened)));
@@ -537,8 +537,8 @@ export class DeskItemsView extends Component {
   }
 
   /** Update small markers in place; an edit elsewhere must not remount covers. */
-  private markLastWorked(): void {
-    this.refreshSourceActions();
+  private markLastWorked(refreshActions = true): void {
+    if (refreshActions) this.refreshSourceActions();
     for (const item of this.plugin.settings.items) {
       const root = this.rendered.get(item.id)?.el;
       if (!root) continue;
@@ -562,11 +562,11 @@ export class DeskItemsView extends Component {
   }
 
   private resumeButton(footer: HTMLElement, visible: boolean, collection: boolean): void {
-    footer.toggleClass('has-resume', visible && !!this.lastWorkedPath);
+    footer.classList.toggle('has-resume', visible && !!this.lastWorkedPath);
     let button = footer.querySelector<HTMLButtonElement>(':scope > .tod-resume-note');
     if (!visible || !this.lastWorkedPath) {
       if (button && !button.hidden && button === button.ownerDocument.activeElement) footer.closest('.tod-desk-item')?.querySelector<HTMLButtonElement>('.tod-card-title')?.focus({ preventScroll: true });
-      if (button) button.hidden = true;
+      if (button) updateHidden(button, true);
       syncCardMetadata(footer);
       return;
     }
@@ -583,11 +583,13 @@ export class DeskItemsView extends Component {
       };
     }
     const path = this.lastWorkedPath;
-    button.hidden = false;
-    syncCardMetadata(footer); button.dataset.resumePath = path; button.dataset.focusKey = `resume:${path}`;
+    updateHidden(button, false);
+    syncCardMetadata(footer);
+    updateAttribute(button, 'data-resume-path', path);
+    updateAttribute(button, 'data-focus-key', `resume:${path}`);
     const detail = button.querySelector<HTMLElement>('.tod-resume-detail');
     if (detail) updateText(detail, this.noteName(path));
-    button.setAttribute('aria-label', COPY.resume);
+    updateAttribute(button, 'aria-label', COPY.resume);
     updateTooltip(button, COPY.resume);
   }
 
@@ -596,7 +598,7 @@ export class DeskItemsView extends Component {
   }
 
   private workedMarker(parent: HTMLElement, visible: boolean, showLabel: boolean): void {
-    parent.toggleClass('has-last-worked', visible && !!this.lastWorkedPath);
+    parent.classList.toggle('has-last-worked', visible && !!this.lastWorkedPath);
     let marker = parent.querySelector<HTMLElement>(':scope > .tod-last-worked-marker');
     if (!visible || !this.lastWorkedPath) { marker?.remove(); return; }
     if (!marker) {
@@ -606,7 +608,7 @@ export class DeskItemsView extends Component {
       parent.insertBefore(marker, parent.querySelector(':scope > .tod-icon-button'));
     }
     const label = `Last worked on: ${this.noteName(this.lastWorkedPath)}`;
-    marker.setAttribute('aria-label', label);
+    updateAttribute(marker, 'aria-label', label);
     updateTooltip(marker, label);
   }
 

@@ -45,7 +45,7 @@ try {
     const core = Object.assign(new Emitter(), { getEnabledPluginById: () => enabled ? viewer : null });
     const app = { workspace, internalPlugins: core, loadLocalStorage: () => structuredClone(stored), saveLocalStorage: (_key, value) => { stored = structuredClone(value); } };
     let h = new WebHistory(app, () => notifications++); h.load();
-    const flush = async () => { clearTimeout(h.timer); h.timer = 0; await h.refresh(); };
+    const flush = async () => { if (!h.timer) return; clearTimeout(h.timer); h.timer = 0; await h.refresh(); };
     const leaf = (url, type = 'webviewer') => {
       const value = { view: { getViewType: () => type, containerEl: { ownerDocument: doc, querySelector: () => null } }, getViewState: () => ({ type, state: { url } }) };
       value.view.leaf = value; return value;
@@ -68,6 +68,45 @@ try {
       await f.select(f.leaf(url)); assert.equal(f.h.entries[0].openedAt, now);
       assert.deepEqual(f.stored, [{ url, historyAt: yesterday(), viewedAt: now }]);
       await f.reload(); assert.equal(f.h.entries[0].openedAt, now);
+    } finally { f.close(); }
+  });
+  await test('Revisiting cached tabs avoids rereading a large history and still honors native changes', async () => {
+    const f = fixture(); try {
+      f.data = Array.from({ length: 10000 }, (_, i) => ({ url: url + i, accessTs: yesterday() - i }));
+      await f.flush();
+      assert.equal(f.h.entries.length, 100);
+      const initial = f.reads;
+      const tabs = [f.leaf(url + 1), f.leaf(url + 2)];
+      for (let i = 0; i < 10; i++) {
+        now += 1000;
+        await f.select(tabs[i % 2]);
+      }
+      assert.equal(f.reads - initial, 0);
+      assert.equal(f.h.entries[0].url, url + 2);
+      assert.equal(f.h.entries[0].openedAt, now);
+      assert.equal(f.h.entries.length, 100);
+      assert.equal(f.h.nativePages.size, 100);
+      f.data = f.data.filter(page => page.url !== url + 2);
+      await f.history();
+      assert.equal(f.reads - initial, 1);
+      assert.ok(!f.h.entries.some(page => page.url === url + 2));
+      assert.ok(!f.stored.some(page => page.url === url + 2));
+      now += 1000;
+      await f.select(f.leaf(url + 500));
+      assert.equal(f.h.entries[0].url, url + 500);
+      assert.equal(f.h.entries[0].openedAt, now);
+    } finally { f.close(); }
+  });
+  await test('A delayed history read preserves a newer tab visit', async () => {
+    const f = fixture(); try {
+      f.data = [{ url, accessTs: yesterday() }]; await f.flush();
+      let finish;
+      f.viewer.db.getHistoryItems = () => new Promise(resolve => { finish = resolve; });
+      const refresh = f.history();
+      now += 1000; await f.select(f.leaf(url));
+      finish(f.data); await refresh;
+      assert.equal(f.h.entries[0].openedAt, now);
+      assert.equal(f.stored[0].viewedAt, now);
     } finally { f.close(); }
   });
   await test('Closing an untouched background tab and unrelated history events do not renew it', async () => {

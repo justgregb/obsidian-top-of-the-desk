@@ -59,7 +59,7 @@ npm ci
 npm run bundle
 ```
 
-`npm run build` also typechecks; `npm run lint` checks source and CSS, and `npm test` runs 59 automated tests. Desktop integration, settings, and responsive-layout checks are recorded for each release. See [development notes](docs/DEVELOPMENT.md) and the [release checklist](docs/RELEASE-CHECKLIST.md) for verification details.
+`npm run build` also typechecks; `npm run lint` checks source and CSS, and `npm test` runs 61 automated tests. Desktop integration, settings, and responsive-layout checks are recorded for each release. See [development notes](docs/DEVELOPMENT.md) and the [release checklist](docs/RELEASE-CHECKLIST.md) for verification details.
 
 ## License
 

@@ -1,4 +1,5 @@
 import { Component } from 'obsidian';
+import { updateHidden } from './ui';
 
 /** Keep the same search field mounted while collection rows change. */
 export class CollectionSearch extends Component {
@@ -18,7 +19,7 @@ export class CollectionSearch extends Component {
     this.query = value; this.terms = value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     if (this.input.value !== value) this.input.value = value;
   }
-  show(count: number): void { this.input.hidden = count <= 8 && !this.query && this.input.ownerDocument.activeElement !== this.input; }
+  show(count: number): void { updateHidden(this.input, count <= 8 && !this.query && this.input.ownerDocument.activeElement !== this.input); }
   matches(path: string): boolean { const text = path.toLocaleLowerCase(); return this.terms.every(term => text.includes(term)); }
   onunload(): void { if (this.frame) this.input.ownerDocument.defaultView!.cancelAnimationFrame(this.frame); this.frame = 0; this.input.remove(); }
 }

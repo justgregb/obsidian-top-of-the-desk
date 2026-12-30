@@ -3,7 +3,7 @@ import { COPY } from './copy';
 import type DeskPlugin from './main';
 import { canStackWidget, isRootWidget, widgetName, WIDGET_ICONS } from './model';
 import { setupDialogHeader } from './dialog-header';
-import { updateText, updateTooltip } from './ui';
+import { updateAttribute, updateHidden, updateText, updateTooltip } from './ui';
 import { UndoOrigin, undoOrigin } from './undo-notice';
 import { StackWheelGesture } from './stack-wheel';
 
@@ -172,41 +172,38 @@ export class WidgetStackSwitcher extends Component {
   render(): void {
     const members = this.members(), index = this.activeIndex();
     const hidden = members.length < 2 || !this.plugin.settings.widgets[this.id]?.enabled;
-    const names = members.map(member => {
+    // Only the five visible buttons need names and icons, even in a long stack.
+    const start = Math.max(0, Math.min(index - 2, members.length - 5));
+    const visible = members.slice(start, start + this.buttons.length).map(member => {
       const widget = this.plugin.settings.widgets[member];
-      return widget ? widgetName(widget) + (widget.view ? ` · ${widget.view}` : '') : 'Item';
+      const name = widget ? widgetName(widget) + (widget.view ? ` · ${widget.view}` : '') : 'Item';
+      return { member, name, icon: WIDGET_ICONS[widget?.type || 'widget-stack'] };
     });
-    const icons = members.map(member => {
-      const widget = this.plugin.settings.widgets[member];
-      return WIDGET_ICONS[widget?.type || 'widget-stack'];
-    });
-    const signature = JSON.stringify([members, names, icons, index, hidden]);
+    const signature = JSON.stringify([visible, members.length, index, hidden]);
     if (signature === this.signature) return;
     this.signature = signature;
     const focused = this.indicators.contains(this.el.ownerDocument.activeElement);
-    this.el.hidden = hidden;
+    updateHidden(this.el, hidden);
     if (this.el.hidden) { this.cancelSwipe(); this.wheel.reset(); }
-    // A sliding window keeps even a large stack within the smallest grid slot.
-    const start = Math.max(0, Math.min(index - 2, members.length - 5));
     this.buttons.forEach((button, offset) => {
-      const member = members[start + offset];
-      button.hidden = !member;
-      if (!member) { delete button.dataset.member; button.tabIndex = -1; return; }
-      button.dataset.member = member;
+      const item = visible[offset];
+      updateHidden(button, !item);
+      if (!item) { delete button.dataset.member; updateAttribute(button, 'tabindex', '-1'); return; }
+      updateAttribute(button, 'data-member', item.member);
       const position = start + offset, current = position === index;
-      const name = names[position], icon = this.icons[offset];
-      if (icon.dataset.icon !== icons[position]) {
-        setIcon(icon, icons[position]);
-        icon.dataset.icon = icons[position];
+      const { name } = item, icon = this.icons[offset];
+      if (icon.dataset.icon !== item.icon) {
+        setIcon(icon, item.icon);
+        icon.dataset.icon = item.icon;
       }
       updateTooltip(button, `${name} · ${position + 1} of ${members.length}`);
-      button.setAttribute('aria-label', `Show ${name}, ${position + 1} of ${members.length}`);
-      if (current) button.setAttribute('aria-current', 'true'); else button.removeAttribute('aria-current');
-      button.tabIndex = current ? 0 : -1;
-      button.toggleClass('is-continuation', !current && ((offset === 0 && start > 0) || (offset === 4 && start + 5 < members.length)));
+      updateAttribute(button, 'aria-label', `Show ${name}, ${position + 1} of ${members.length}`);
+      if (current) updateAttribute(button, 'aria-current', 'true'); else button.removeAttribute('aria-current');
+      updateAttribute(button, 'tabindex', current ? '0' : '-1');
+      button.classList.toggle('is-continuation', !current && ((offset === 0 && start > 0) || (offset === 4 && start + 5 < members.length)));
     });
     if (!hidden && focused && members[index]) this.buttons.find(button => button.dataset.member === members[index])?.focus({ preventScroll: true });
-    updateText(this.status, !hidden ? `${names[index]}, ${index + 1} of ${members.length}` : '');
+    updateText(this.status, !hidden ? `${visible[index - start]?.name}, ${index + 1} of ${members.length}` : '');
   }
   onunload(): void { this.cancelSwipe(); this.wheel.reset(); this.buttons = []; this.icons = []; this.el.remove(); }
 }

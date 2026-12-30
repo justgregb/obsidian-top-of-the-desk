@@ -382,7 +382,7 @@ export class WidgetGrid extends Component {
       return first.row - second.row || first.column - second.column;
     });
     const ordered = [...sorted, ...cards.filter(card => !this.layout.has(card.dataset.widget!))];
-    const currentOrder = Array.from(this.grid.children).filter((el): el is HTMLElement => el.hasClass('tod-widget'));
+    const currentOrder = cards;
     for (const [index, card] of ordered.entries()) {
       const rect = position(card);
       if (rect) {

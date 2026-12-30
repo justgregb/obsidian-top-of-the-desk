@@ -268,6 +268,7 @@ export const isCoverWidget = (widget: WidgetSettings): boolean => !!widget.itemI
 
 /** Content metadata and placement are separate; there is exactly one surface per item. */
 export function syncDeskWidgets(settings: DeskSettings): void {
+  const order = new Set(settings.widgetOrder);
   const active = new Set(settings.items.map(item => item.id));
   const items = new Map([...settings.putAwayItems, ...settings.items].map(item => [item.id, item]));
   for (const [id, widget] of Object.entries(settings.widgets)) {
@@ -281,11 +282,12 @@ export function syncDeskWidgets(settings: DeskSettings): void {
       title: item.type === 'stack' ? item.name || 'Stack' : item.type === 'folder' ? previous?.title || '' : '',
       ...(item.type === 'folder' ? { presentation: previous?.presentation || 'cover' } : {}),
     };
-    if (!settings.widgetOrder.includes(id)) settings.widgetOrder.push(id);
+    order.add(id);
   }
+  settings.widgetOrder = [...order];
   normalizeWidgetStacks(settings);
   enforceCompactPresentation(settings);
-  settings.widgetOrder = [...new Set(settings.widgetOrder.filter(id => !!settings.widgets[id]))];
+  settings.widgetOrder = settings.widgetOrder.filter(id => !!settings.widgets[id]);
 }
 
 /** Compact sources have one size, including stacks made entirely from them. */

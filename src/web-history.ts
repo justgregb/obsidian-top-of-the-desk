@@ -138,26 +138,41 @@ export class WebHistory extends Component {
     const same = next && this.active?.leaf === next.leaf && this.active.url === next.url;
     if (same && !force) return;
     // A page read across midnight belongs to today when the user leaves it.
-    if (this.active && !same && this.active.doc.hasFocus()) this.rememberView(this.active.url);
+    const previous = !same && this.active?.doc.hasFocus() ? this.active.url : null;
     this.active = next;
-    if (next) this.rememberView(next.url);
+    this.rememberViews(next?.url, previous);
   }
 
   private finishActive(): void {
     const previous = this.active; this.active = null;
-    if (previous) this.rememberView(previous.url);
+    if (previous) this.rememberViews(previous.url);
   }
 
-  private rememberView(url: string): void {
-    if (this.stopped || !this.viewer()) return;
-    const viewedAt = Date.now(), native = this.nativePages.get(url);
-    // Save known pages immediately, including when the window is closing.
-    if (native) { this.visits.set(url, { url, historyAt: native.openedAt, viewedAt }); this.saveVisits(); }
-    else {
-      this.pendingVisits.set(url, viewedAt);
-      if (this.pendingVisits.size > 100) this.pendingVisits.delete(this.pendingVisits.keys().next().value!);
+  private rememberViews(current?: string, previous?: string | null): void {
+    if ((!current && !previous) || this.stopped || !this.viewer()) return;
+    const viewedAt = Date.now(), promoted: OpenedWebPage[] = [];
+    let missing = false;
+    // Both sides of a tab switch share a timestamp and one local write. The
+    // newly active page comes first, even when leaving another Web viewer.
+    for (const url of new Set([current, previous])) {
+      if (!url) continue;
+      const native = this.nativePages.get(url);
+      if (native && native.openedAt <= viewedAt) {
+        if (native.openedAt < viewedAt) this.visits.set(url, { url, historyAt: native.openedAt, viewedAt });
+        promoted.push({ ...native, openedAt: viewedAt });
+      } else {
+        this.pendingVisits.set(url, viewedAt);
+        if (this.pendingVisits.size > 100) this.pendingVisits.delete(this.pendingVisits.keys().next().value!);
+        missing = true;
+      }
     }
-    this.requestRefresh();
+    if (promoted.length) {
+      this.saveVisits();
+      const group = recentWindow(new Date(viewedAt));
+      this.replace([...promoted, ...this.entries.filter(entry => entry.url !== current && entry.url !== previous && group(entry.openedAt))]);
+    }
+    // Native history events still refresh titles, deletions and navigations.
+    if (missing) this.requestRefresh();
   }
 
   private saveVisits(): void {
@@ -186,7 +201,7 @@ export class WebHistory extends Component {
     }
     // The core plugin starts its database connection asynchronously during enable.
     if ('db' in store && !store.db) {
-      this.replace([]);
+      this.nativePages.clear(); this.replace([]);
       if (this.retries < 5) this.requestRefresh(100 * 2 ** this.retries++, false);
       return;
     }
@@ -209,7 +224,6 @@ export class WebHistory extends Component {
         const title = typeof value.title === 'string' ? singleLine(value.title, true).slice(0, 500) : '';
         pages.set(url, { kind: 'web', url, title: recentWebUrl(title) === url ? '' : title, openedAt });
       }
-      this.nativePages = pages;
       const visits = new Map<string, ViewedPage>(), entries: OpenedWebPage[] = [];
       for (const page of pages.values()) {
         const visit = this.visits.get(page.url);
@@ -222,9 +236,11 @@ export class WebHistory extends Component {
         if (openedAt > page.openedAt) visits.set(page.url, { url: page.url, historyAt: page.openedAt, viewedAt: openedAt });
       }
       this.visits = visits; this.pendingVisits.clear(); this.saveVisits();
-      this.replace(entries.sort((a, b) => b.openedAt - a.openedAt).slice(0, 100));
+      const recent = entries.sort((a, b) => b.openedAt - a.openedAt).slice(0, 100);
+      this.nativePages = new Map(recent.map(page => [page.url, pages.get(page.url)!]));
+      this.replace(recent);
     } catch {
-      if (!this.stopped && revision === this.revision) this.replace([]);
+      if (!this.stopped && revision === this.revision) { this.nativePages.clear(); this.replace([]); }
     } finally {
       this.loading = false;
       if (this.pending && !this.stopped) { this.pending = false; this.requestRefresh(0, false); }

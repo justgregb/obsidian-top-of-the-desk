@@ -6,7 +6,7 @@ import type DeskPlugin from './main';
 import { WidgetSettings } from './model';
 import { WidgetEmptyState } from './empty-state';
 import { setCollectionIcon } from './collection-icons';
-import { compareNames, navigateList, reconcileChildren } from './ui';
+import { compareNames, navigateList, reconcileChildren, updateHidden } from './ui';
 import { CollectionPreviewDetails } from './collection-preview-details';
 import { trackBaseListMarkers } from './base-list-markers';
 
@@ -19,11 +19,9 @@ export class BaseWidget extends Component {
   constructor(private plugin: DeskPlugin, private id: string, private body: HTMLElement,
     private bindLinks: (host: HTMLElement, sourcePath: string) => () => void) { super(); }
 
-  render(settings: WidgetSettings): void {
+  render(settings: WidgetSettings, source = this.plugin.resolveSource(settings.type, settings.path)): void {
     if (settings.type !== 'base') return;
-    this.body.toggleClass('tod-base-controls-hidden', settings.showBaseControls === false);
-    const candidate = this.plugin.app.vault.getFileByPath(settings.path);
-    const file = candidate?.extension === 'base' ? candidate : null;
+    const file = source instanceof TFile ? source : null;
     const key = JSON.stringify([settings.type, settings.enabled, settings.path, settings.view, !!file]);
     if (key === this.key) return;
     this.key = key;
@@ -68,7 +66,8 @@ export class FolderWidget extends Component {
   private navigationKey = '';
   private listingKey = '';
   private listing: TFolder['children'] = [];
-  private sortedNotes?: { source: string; revision: number; files: TFile[] };
+  private listingNotes?: TFile[];
+  private sortedNotes?: TFile[];
   private navigation: HTMLElement;
   private list: HTMLElement;
   private settings: WidgetSettings | null = null;
@@ -91,7 +90,7 @@ export class FolderWidget extends Component {
     this.registerDomEvent(this.list, 'keydown', event => navigateList(event, this.list, '.tod-folder-link'));
   }
 
-  render(settings: WidgetSettings): void {
+  render(settings: WidgetSettings, source = this.plugin.resolveSource(settings.type, settings.path)): void {
     this.settings = settings;
     if (!settings.enabled) return;
     let restoreScroll: number | undefined;
@@ -103,23 +102,23 @@ export class FolderWidget extends Component {
       } else this.search.set('');
     }
     const vault = this.plugin.app.vault;
-    const find = (path: string) => path === '/' ? vault.getRoot() : vault.getAbstractFileByPath(path);
-    const root = find(this.source);
-    let folder = find(this.current);
-    if (!(folder instanceof TFolder)) { this.current = this.source; folder = root; }
-    const allNotes = root instanceof TFolder ? this.plugin.folderNotes(root) : [];
-    this.search.show(allNotes.length);
+    const root = source instanceof TFolder ? source : null;
+    let folder = this.current === this.source ? root : vault.getFolderByPath(this.current);
+    if (!folder) { this.current = this.source; folder = root; }
+    const allNotes = root ? this.plugin.folderNotes(root) : undefined;
+    this.search.show(allNotes?.length ?? 0);
     const searching = !!this.search.value.trim();
-    const revision = this.plugin.sourceCatalog.revision;
-    const listingKey = JSON.stringify([this.source, this.current, this.search.value, revision, root instanceof TFolder, folder instanceof TFolder]);
+    // The shared collection changes identity only when its subtree changes.
+    if (this.listingNotes !== allNotes) {
+      this.listingNotes = allNotes; this.sortedNotes = undefined; this.listingKey = '';
+    }
+    const listingKey = JSON.stringify([this.source, this.current, this.search.value]);
     if (listingKey !== this.listingKey) {
-      this.listingKey = listingKey;
-      if (searching) {
-        if (this.sortedNotes?.source !== this.source || this.sortedNotes.revision !== revision) {
-          this.sortedNotes = { source: this.source, revision, files: [...allNotes].sort((a, b) => compareNames(a.name, b.name)) };
-        }
-        this.listing = this.sortedNotes.files.filter(file => this.search.matches(file.path));
-      } else this.listing = folder instanceof TFolder ? [...folder.children].sort((a, b) => Number(b instanceof TFolder) - Number(a instanceof TFolder) || compareNames(a.name, b.name)) : [];
+      this.listingKey = listingKey; this.signature = '';
+      if (searching && allNotes) {
+        this.sortedNotes ??= [...allNotes].sort((a, b) => compareNames(a.name, b.name));
+        this.listing = this.sortedNotes.filter(file => this.search.matches(file.path));
+      } else this.listing = folder ? [...folder.children].sort((a, b) => Number(b instanceof TFolder) - Number(a instanceof TFolder) || compareNames(a.name, b.name)) : [];
     }
     const children = this.listing;
     const signature = JSON.stringify([listingKey, this.limit]);
@@ -135,7 +134,7 @@ export class FolderWidget extends Component {
     const scroll = restoreScroll ?? this.list.scrollTop;
     const existing = new Map(Array.from(this.list.querySelectorAll<HTMLElement>(':scope > .tod-folder-row')).map(row => [row.dataset.path!, row] as const));
     const nested = this.current !== this.source;
-    this.navigation.hidden = !nested || searching;
+    updateHidden(this.navigation, !nested || searching);
     const navigationKey = JSON.stringify([this.source, this.current, folder instanceof TFolder]);
     if (navigationKey !== this.navigationKey) {
       this.navigationKey = navigationKey; this.navigation.empty();
@@ -159,7 +158,7 @@ export class FolderWidget extends Component {
         this.navigation.scrollLeft = this.navigation.scrollWidth;
       }
     }
-    this.list.toggleClass('is-empty', !children.length);
+    this.list.classList.toggle('is-empty', !children.length);
     const restoreFocus = () => {
       if (!focusedPath) return;
       const rows = Array.from(this.list.querySelectorAll<HTMLElement>('.tod-folder-row'));
@@ -240,5 +239,5 @@ export class FolderWidget extends Component {
     this.render(settings);
     if (focus) (this.list.querySelector<HTMLButtonElement>('button') || this.navigation.querySelector<HTMLButtonElement>('[aria-current]') || this.body.closest<HTMLElement>('.tod-widget, .tod-folder-popover'))?.focus({ preventScroll: true });
   }
-  onunload(): void { this.remember(); this.settings = null; this.listing = []; this.sortedNotes = undefined; this.navigation.remove(); this.list.remove(); }
+  onunload(): void { this.remember(); this.settings = null; this.listing = []; this.listingNotes = this.sortedNotes = undefined; this.navigation.remove(); this.list.remove(); }
 }

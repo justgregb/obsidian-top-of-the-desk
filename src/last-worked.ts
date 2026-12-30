@@ -29,7 +29,7 @@ export class LastWorkedNotes {
 
   rename(previous: string, next: string): void {
     const paths = [...new Set(this.paths.map(path => renamePath(path, previous, next)))];
-    if (paths.every((path, index) => path === this.paths[index])) return;
+    if (paths.length === this.paths.length && paths.every((path, index) => path === this.paths[index])) return;
     this.paths = paths; this.save();
   }
 

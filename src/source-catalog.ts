@@ -4,12 +4,11 @@ import { compareNames } from './ui';
 
 /** Shared file choices. Appearance changes never enumerate or sort the vault. */
 export class SourceCatalog {
-  revision = 0;
   private lastLookup?: { path: string; file: TFile | null };
   private files?: (TFile | TFolder)[];
   private types = new Map<SourceType, (TFile | TFolder)[]>();
   constructor(private vault: Vault) {}
-  invalidate(): void { this.revision++; this.files = undefined; this.lastLookup = undefined; this.types.clear(); }
+  invalidate(): void { this.files = undefined; this.lastLookup = undefined; this.types.clear(); }
   note(path: string): TFile | null {
     const exact = this.vault.getFileByPath(path);
     if (exact) return exact;

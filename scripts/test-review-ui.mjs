@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 const vault = process.argv[2];
 const suite = process.argv[3] ?? 'review';
-if (!['review', 'note-tabs'].includes(suite)) throw new Error('Choose review or note-tabs.');
+if (!['review', 'note-tabs', 'performance'].includes(suite)) throw new Error('Choose review, note-tabs or performance.');
 if (vault !== 'Top of the Desk Release QA') throw new Error('Use the isolated release QA vault.');
 const run = args => {
   const result = spawnSync('obsidian', [`vault=${vault}`, ...args], {encoding:'utf8',timeout:30000});

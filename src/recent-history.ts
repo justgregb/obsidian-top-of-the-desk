@@ -59,6 +59,7 @@ export class RecentHistory {
     this.save();
   }
   rename(previous: string, next: string): void {
+    if (!this.entries.some(entry => entry.path === previous || entry.path.startsWith(previous + '/'))) return;
     this.entries = this.entries.map(entry => {
       const path = renamePath(entry.path, previous, next);
       return { ...entry, path };

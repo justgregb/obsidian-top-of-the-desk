@@ -11,7 +11,7 @@ npm run build
 npm run package
 ```
 
-`npm test` runs 59 automated tests. `npm run build` typechecks before bundling; `npm run bundle` only bundles. `npm run package` checks coordinated versions, compatibility metadata, bundle banner, and description, then generates only the three runtime assets in `dist/<version>/`. Local SHA-256 checksums are written alongside that directory, never inside it.
+`npm test` runs 61 automated tests. `npm run build` typechecks before bundling; `npm run bundle` only bundles. `npm run package` checks coordinated versions, compatibility metadata, bundle banner, and description, then generates only the three runtime assets in `dist/<version>/`. Local SHA-256 checksums are written alongside that directory, never inside it.
 
 ## Desktop checks
 
@@ -22,12 +22,15 @@ npm run test:obsidian -- "Top of the Desk Release QA"
 node scripts/test-ui.mjs "Top of the Desk Release QA"
 node scripts/test-review-ui.mjs "Top of the Desk Release QA"
 node scripts/test-review-ui.mjs "Top of the Desk Release QA" note-tabs
+node scripts/test-review-ui.mjs "Top of the Desk Release QA" performance
 node scripts/test-toolbar-ui.mjs "Top of the Desk Release QA"
 node scripts/test-tooltip-ui.mjs "Top of the Desk Release QA"
 node scripts/test-web-visits.mjs "Top of the Desk Release QA"
 ```
 
 Integration checks exercise actual vault writes, draft recovery, source additions, layouts, audio, editor input, writing counts, and reload persistence. Interaction checks cover the Move key handler, actual DevTools mouse input, Undo, dialogs, and desktop responsive layouts. Reports and screenshots are saved under ignored `dist/verification/`.
+
+The performance suite counts DOM mutations across ten unchanged refreshes, settings writes during rapid stack switches and work triggered by file moves. It checks editor and media identity, delayed saves, selection indicators in long stacks and folder search results. The Web viewer unit tests use 10,000 synthetic history records. Timings are diagnostic only. The assertions use operation counts and visible results.
 
 The demo is disposable: checks create and trash synthetic files and alter demo-local history. Never run them on personal notes. The real synced plugin installation is separate and is not updated by these commands.
 

@@ -1,10 +1,12 @@
 # Release verification
 
-## 0.9.69 — File navigation
+## 0.9.69 — File navigation and performance
 
 The renamed **Open files in a new tab** setting keeps the existing preference key. With the setting off, the desk accepts native navigation from Quick switcher and embedded Bases. The setting is independent of the new-tab home preference.
 
-On macOS with Obsidian 1.16.2, the demo vault passed 65 navigation checks covering both modes, Back, pinned tabs, split views, modifier clicks and middle-clicks. Both preferences survived a plugin reload. The same build passed 52 integration, 24 interface and 110 toolbar checks, plus 59 automated tests.
+On macOS with Obsidian 1.16.2, the demo vault passed 65 navigation checks covering both modes, Back, pinned tabs, split views, modifier clicks and middle-clicks. Both preferences survived a plugin reload. The same build passed 52 integration, 24 interface, 110 toolbar, 22 performance, 10 interaction and layout, 13 tooltip, 6 Web viewer and 9 Daily note checks. Including both reload checks, that makes 313 checks in Obsidian. All 61 automated tests also passed.
+
+In the demo vault, ten unchanged desk refreshes went from 1,360 DOM mutations to zero. Ten synchronous stack switches produced one settings write, down from ten. Renaming an unrelated note preserved cached previews and skipped settings and history writes. A separate unit test with 10,000 synthetic history entries confirmed that ten switches between cached web pages needed no additional database reads.
 
 ## 0.9.68 — Daily note lookup
 

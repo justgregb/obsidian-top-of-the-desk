@@ -37,12 +37,12 @@ import { notesInFolder } from './collection-stats';
 import { UndoNotice, UndoOrigin, undoOrigin } from './undo-notice';
 import { WidgetGrid, DeskSource, SourceMove, sourceMoveDraft, sourceMovesDraft, plannedSourceMoves, sourceWidgetId, rememberWidgetLayout, resolveWidgetLayout, resizeWidgetLayout, commitWidgetMove, plannedWidgetMove } from './widget-layout';
 
-interface DeskUpdate { widgets: string[]; content?: boolean; layout?: boolean; pageHeading?: boolean; markers?: boolean; toolbarOnly?: boolean; }
+interface DeskUpdate { widgets: string[]; content?: boolean; layout?: boolean; pageHeading?: boolean; markers?: boolean; toolbarOnly?: boolean; selectionOnly?: boolean; }
 function mergeDeskUpdates(a?: DeskUpdate, b?: DeskUpdate): DeskUpdate | undefined {
   if (!a || !b) return undefined;
   return { widgets: [...new Set([...a.widgets, ...b.widgets])], content: a.content !== false || b.content !== false,
     layout: a.layout || b.layout, pageHeading: a.pageHeading || b.pageHeading, markers: a.markers || b.markers,
-    toolbarOnly: a.toolbarOnly && b.toolbarOnly };
+    toolbarOnly: a.toolbarOnly && b.toolbarOnly, selectionOnly: a.selectionOnly && b.selectionOnly };
 }
 
 export const VIEW = 'top-of-the-desk-home';
@@ -59,6 +59,7 @@ export default class DeskPlugin extends Plugin {
   sizePicker!: WidgetSizePicker;
   activity!: WritingActivity;
   lastWorked!: LastWorkedNotes;
+  private saveQueued = false;
   private saves: Promise<void> = Promise.resolve();
   private saveError: Error | null = null;
   private undo = new UndoNotice();
@@ -161,39 +162,54 @@ export default class DeskPlugin extends Plugin {
       }
     }));
     this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
-      this.sourceCatalog.invalidate(); this.sourceChoicesDirty = true;
+      const next = file.path;
+      this.invalidatePaths(file instanceof TFolder, oldPath, next);
       this.clearUndo();
-      this.lastWorked.rename(oldPath, file.path);
-      this.folderNotesCache = new WeakMap();
-      this.settings.items = normalizeDeskItems(this.settings.items.map(item => item.type !== 'stack'
-        ? { ...item, path: renamePath(item.path, oldPath, file.path) }
-        : { ...item, paths: item.paths.map(path => renamePath(path, oldPath, file.path)) }));
+      this.lastWorked.rename(oldPath, next);
+      this.recents.rename(oldPath, next);
+      this.daily.rename(oldPath, next);
+      const moved = (path: string) => path === oldPath || path.startsWith(oldPath + '/');
+      const affected = (item: DeskItem) => item.type === 'stack' ? item.paths.some(moved) : moved(item.path);
+      const repath = (path: string) => renamePath(path, oldPath, next);
+      const renameItem = (item: DeskItem): DeskItem => item.type === 'stack'
+        ? { ...item, paths: item.paths.map(repath) } : { ...item, path: repath(item.path) };
+      let changed = false;
+      if (this.settings.items.some(affected)) {
+        this.settings.items = normalizeDeskItems(this.settings.items.map(renameItem));
+        changed = true;
+      }
       for (const widget of Object.values(this.settings.widgets)) {
-        if (isFileWidgetType(widget.type) || widget.type === 'folder') widget.path = renamePath(widget.path, oldPath, file.path);
+        if ((isFileWidgetType(widget.type) || widget.type === 'folder') && moved(widget.path)) {
+          widget.path = repath(widget.path); changed = true;
+        }
       }
       const priorScratch = this.settings.scratchPath;
-      const nextScratch = renamePath(priorScratch, oldPath, file.path);
-      if (nextScratch !== priorScratch) {
-        this.settings.scratchPath = nextScratch; this.scratch.repath();
+      if (moved(priorScratch)) {
+        this.settings.scratchPath = repath(priorScratch); this.scratch.repath(); changed = true;
         this.app.saveLocalStorage(RECOVERY + ':' + priorScratch, null);
+      } else if (priorScratch === next) void this.scratch.refresh();
+      for (const state of this.collectionBrowseState.values()) {
+        if (moved(state.source) || moved(state.current)) {
+          state.source = repath(state.source); state.current = repath(state.current);
+        }
       }
-      this.recents.rename(oldPath, file.path);
-      this.collectionBrowseState.clear();
-      this.settings.putAwayItems = this.settings.putAwayItems.flatMap(item => normalizeDeskItems([item.type === 'stack'
-        ? { ...item, paths: item.paths.map(path => renamePath(path, oldPath, file.path)) }
-        : { ...item, path: renamePath(item.path, oldPath, file.path) }]));
-      this.daily.rename(oldPath, file.path);
-      this.previewCache.clear(); this.changed();
+      if (this.settings.putAwayItems.some(affected)) {
+        this.settings.putAwayItems = this.settings.putAwayItems.flatMap(item => affected(item) ? normalizeDeskItems([renameItem(item)]) : [item]);
+        changed = true;
+      }
+      if (changed) this.changed();
+      else {
+        if (isEnabledWidget(this.settings, 'daily')) void this.daily.sync();
+        this.refreshPaths(oldPath, next);
+      }
     }));
     this.registerEvent(this.app.vault.on('delete', file => {
-      this.sourceCatalog.invalidate(); this.sourceChoicesDirty = true;
+      this.invalidatePaths(file instanceof TFolder, file.path);
       this.lastWorked.remove(file.path);
-      this.folderNotesCache = new WeakMap();
-      this.previewCache.delete(file.path);
       if (file instanceof TFile) this.wordCounts.invalidate(file);
       void this.daily.changed(file.path);
       if (file.path === this.settings.scratchPath) void this.scratch.refresh();
-      this.refreshSoon();
+      this.refreshPaths(file.path);
     }));
     this.registerEvent(this.app.vault.on('modify', file => {
       if (!(file instanceof TFile)) return;
@@ -212,11 +228,10 @@ export default class DeskPlugin extends Plugin {
       if (widgets.length) this.refreshSoon({ widgets });
     }));
     this.registerEvent(this.app.vault.on('create', file => {
-      this.sourceCatalog.invalidate(); this.sourceChoicesDirty = true;
-      this.folderNotesCache = new WeakMap();
+      this.invalidatePaths(file instanceof TFolder, file.path);
       void this.daily.changed(file.path);
       if (file.path === this.settings.scratchPath) void this.scratch.refresh();
-      this.refreshSoon();
+      this.refreshPaths(file.path);
     }));
     this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.scheduleNewTabHome()));
     this.registerEvent(this.app.workspace.on('layout-change', () => this.scheduleNewTabHome()));
@@ -329,23 +344,31 @@ export default class DeskPlugin extends Plugin {
       this.editUpdate = this.editPending ? mergeDeskUpdates(this.editUpdate, update) : update;
       this.editPending = true; return;
     }
-    if (!update?.toolbarOnly) syncDeskWidgets(this.settings);
+    const reconcile = !update?.toolbarOnly && !update?.selectionOnly &&
+      (!update || update.widgets.length > 0 || update.layout || update.pageHeading);
+    if (reconcile) syncDeskWidgets(this.settings);
     // A targeted update must not discard a pending vault/content refresh.
     if (!update && this.refreshTimer) { window.clearTimeout(this.refreshTimer); this.refreshTimer = null; this.pendingRefresh = undefined; }
-    const snapshot = JSON.parse(JSON.stringify(this.settings)) as DeskSettings;
-    this.saves = this.saves.then(async () => {
-      await this.saveData(snapshot); this.saveError = null;
-    }).catch(error => {
-      this.saveError = error instanceof Error ? error : new Error('Couldn’t save desk changes');
-      console.error('Top of the Desk: settings save failed', error);
-      new Notice('Couldn’t save your desk changes. Keep the desk open and try the change again.');
-    });
-    if (!update?.toolbarOnly) {
+    this.queueSave();
+    if (reconcile) {
       const choiceSignature = this.choiceSignature();
       if (choiceSignature !== this.addChoicesSignature) { this.addChoicesSignature = choiceSignature; this.addChoicesDirty = true; }
     }
     this.refreshViews(update);
     if (isEnabledWidget(this.settings, 'daily') && (!update || (update.content !== false && update.widgets.includes('daily')))) void this.daily.sync();
+  }
+  // Snapshot once per burst. While a write is in flight, queue at most one successor.
+  private queueSave(): void {
+    if (this.saveQueued) return;
+    this.saveQueued = true;
+    this.saves = this.saves.then(async () => {
+      this.saveQueued = false;
+      await this.saveData(structuredClone(this.settings)); this.saveError = null;
+    }).catch(error => {
+      this.saveError = error instanceof Error ? error : new Error('Couldn’t save desk changes');
+      console.error('Top of the Desk: settings save failed', error);
+      new Notice('Couldn’t save your desk changes. Keep the desk open and try the change again.');
+    });
   }
   private choiceSignature(): string {
     // Order, counts, sizing, placement and visibility preferences do not change search choices.
@@ -359,7 +382,9 @@ export default class DeskPlugin extends Plugin {
   }
   /** Useful for tests and for waiting until an arrangement is on disk. */
   async whenSaved(): Promise<void> {
-    this.activity?.flushAll(); await this.saves;
+    this.activity?.flushAll();
+    let pending;
+    do { pending = this.saves; await pending; } while (pending !== this.saves);
     if (this.saveError) throw this.saveError;
   }
   refreshSoon(update?: DeskUpdate): void {
@@ -426,8 +451,9 @@ export default class DeskPlugin extends Plugin {
     const collections = new Set([...this.settings.items.filter(item => item.type !== 'note').map(item => item.id), ...Object.keys(this.settings.widgets)]);
     for (const id of this.collectionBrowseState.keys()) if (!collections.has(id)) this.collectionBrowseState.delete(id);
     this.wordCounts.retain(this.settings.items.filter(item => item.type !== 'note').map(item => item.id));
-    syncDeskWidgets(this.settings);
-    this.changed({ widgets: ['items', 'recents', ...this.settings.widgetOrder.filter(id => !!this.settings.widgets[id].itemId)], layout: true });
+    // A batch can use the new surface before changed() runs at the end of the edit.
+    if (this.editDepth) syncDeskWidgets(this.settings);
+    this.changed({ widgets: ['items', 'recents'], layout: true });
   }
   private restoreItemSurfaces(surfaces: Record<string, WidgetSettings>, order: string[]): void {
     // Keep later appearance edits; membership and placement belong to this Undo.
@@ -604,7 +630,7 @@ export default class DeskPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW)) if (leaf.view instanceof DeskView) leaf.view.dismissPreviews();
     stack.activeMember = member;
     // Selection changes content, not the shared frame's size or grid position.
-    this.changed({ widgets: [id, member, ...(previous ? [previous] : [])] });
+    this.changed({ widgets: [id, member, ...(previous ? [previous] : [])], selectionOnly: true });
   }
   takeWidgetOut(id: string, member?: string, origin?: UndoOrigin): void {
     const stack = this.settings.widgets[id];
@@ -694,7 +720,14 @@ export default class DeskPlugin extends Plugin {
     }
   }
   addWidget(type: WidgetKey, source?: WidgetSettings, reveal = true): string | null {
-    if (type === 'folder' && source?.path) { const item = this.pinFolder(source.path); if (item) { Object.assign(this.settings.widgets[itemWidgetId(item)], source, { itemId: item, type: 'folder', enabled: true, presentation: 'list' }); this.changed({ widgets: [itemWidgetId(item)], layout: true }); } return item ? itemWidgetId(item) : null; }
+    if (type === 'folder' && source?.path) return this.batchEdit(() => {
+      const item = this.pinFolder(source.path);
+      if (!item) return null;
+      const id = itemWidgetId(item);
+      Object.assign(this.settings.widgets[id], source, { itemId: item, type: 'folder', enabled: true, presentation: 'list' });
+      this.changed({ widgets: [id], layout: true });
+      return id;
+    });
     if (!isSourceWidgetType(type) && type !== 'folder') { this.restoreWidget(type, reveal); return this.settings.widgets[type] ? type : null; }
     this.clearUndo();
     const id = `${type}-${crypto.randomUUID()}`;
@@ -707,10 +740,14 @@ export default class DeskPlugin extends Plugin {
     });
     return id;
   }
+  resolveSource(type: WidgetKey, path: string): TFile | TFolder | string | null {
+    if (type === 'web') return sourceWebUrl(path);
+    if (type === 'folder') return path === '/' ? this.app.vault.getRoot() : this.app.vault.getFolderByPath(path);
+    const file = this.app.vault.getFileByPath(path);
+    return file && matchesSourceFile(type, file.extension) ? file : null;
+  }
   validDeskSource(source: DeskSource): boolean {
-    if (source.kind === 'web') return !!sourceWebUrl(source.path);
-    const item = source.path === '/' ? this.app.vault.getRoot() : this.app.vault.getAbstractFileByPath(source.path);
-    return source.kind === 'folder' ? item instanceof TFolder : item instanceof TFile && matchesSourceFile(source.kind, item.extension);
+    return !!this.resolveSource(source.kind, source.path);
   }
   addSourceToDesk(source: DeskSource, reveal = true): string | null {
     if (!this.validDeskSource(source)) return null;
@@ -911,6 +948,33 @@ export default class DeskPlugin extends Plugin {
     settings.openTabById(tabId);
   }
   pickDesk(): void { new AddDeskModal(this).open(); }
+  private invalidatePaths(subtree: boolean, ...paths: string[]): void {
+    this.sourceCatalog.invalidate(); this.sourceChoicesDirty = true;
+    // Invalidate both parent chains on moves. Unrelated folders retain their note lists.
+    for (const path of paths) {
+      this.previewCache.delete(path);
+      const slash = path.lastIndexOf('/');
+      let folder = slash < 0 ? this.app.vault.getRoot() : this.app.vault.getFolderByPath(path.slice(0, slash));
+      while (folder) { this.folderNotesCache.delete(folder); folder = folder.parent; }
+    }
+    if (subtree) for (const key of this.previewCache.keys()) {
+      if (paths.some(path => key.startsWith(path + '/'))) this.previewCache.delete(key);
+    }
+  }
+  private refreshPaths(...paths: string[]): void {
+    // A missing source may have returned, or a child may have moved into or out of a folder.
+    const touched = (source: string) => paths.some(path => source === path || source.startsWith(path + '/'));
+    const widgets: string[] = [];
+    if (this.recents.entries.some(entry => touched(entry.path))) widgets.push('recents');
+    for (const [id, widget] of Object.entries(this.settings.widgets)) {
+      if (widget.type === 'folder' && (widget.path === '/' || paths.some(path => path.startsWith(widget.path + '/')) || touched(widget.path))
+        || (isFileWidgetType(widget.type) || widget.type === 'note') && touched(widget.path)) widgets.push(id);
+    }
+    for (const item of this.settings.items) {
+      if (item.type === 'stack' && item.paths.some(touched)) widgets.push(itemWidgetId(item.id));
+    }
+    if (widgets.length || this.widgetDialogs.size) this.refreshSoon({ widgets, markers: true });
+  }
   private fileConsumers(file: TFile, contentChanged: boolean): string[] {
     const ids = new Set<string>();
     if (file.extension.toLowerCase() === 'md') for (const item of this.settings.items) {
@@ -1099,7 +1163,7 @@ class DeskView extends ItemView {
     this.pageTitle = this.pageHeader.createEl('h1');
     this.pageTitle.oninput = () => {
       this.headingEdited = true;
-      this.pageTitle.toggleClass('is-empty', !this.pageTitle.textContent?.trim());
+      this.pageTitle.classList.toggle('is-empty', !this.pageTitle.textContent?.trim());
     };
     this.pageTitle.onkeydown = event => {
       if (event.isComposing) return;
@@ -1196,7 +1260,6 @@ class DeskView extends ItemView {
     this.addDeskButton.createSpan({ text: COPY.addToDesk });
     updateTooltip(this.addDeskButton, COPY.addToDesk);
     this.addDeskButton.onclick = () => this.openAddPicker();
-    this.refreshQuickActions();
   }
 
   private refreshQuickActions(): void {
@@ -1207,7 +1270,7 @@ class DeskView extends ItemView {
     for (const [id, { button, label }] of this.quickActions) {
       const available = !!app.commands.commands[id];
       if (!available && button === button.ownerDocument.activeElement) this.addDeskButton.focus({ preventScroll: true });
-      button.hidden = !available;
+      updateHidden(button, !available);
       if (available) {
         const shortcut = app.hotkeyManager.printHotkeyForCommand(id);
         updateTooltip(button, shortcut ? `${label} · ${shortcut}` : label);
@@ -1256,9 +1319,9 @@ class DeskView extends ItemView {
   private renderPageHeading(): void {
     if (this.editingTitle) return;
     updateText(this.pageTitle, this.plugin.settings.pageTitle);
-    this.pageTitle.toggleClass('is-empty', !this.plugin.settings.pageTitle);
-    this.pageHeader.hidden = !this.plugin.settings.pageTitle.trim();
-    this.pageTitle.tabIndex = 0; this.pageTitle.setAttribute('role', 'button');
+    this.pageTitle.classList.toggle('is-empty', !this.plugin.settings.pageTitle);
+    updateHidden(this.pageHeader, !this.plugin.settings.pageTitle.trim());
+    updateAttribute(this.pageTitle, 'tabindex', '0'); updateAttribute(this.pageTitle, 'role', 'button');
     updateTooltip(this.pageTitle, COPY.rename);
     this.pageTitle.removeAttribute('aria-label');
     this.pageTitle.removeAttribute('aria-description');
@@ -1366,15 +1429,15 @@ class DeskView extends ItemView {
     const config = this.plugin.settings.widgets[id], key = config.type;
     const sourceCard = isCompactSourceType(key) || key === 'image';
     const el = this.widgetsEl.createEl('section', { cls: `tod-widget tod-widget-${key}${isCoverWidget(config) ? ' tod-widget-cover' : ''}`, attr: { 'data-widget': id, 'aria-label': widgetName(config), tabindex: '0' } });
-    el.toggleClass('tod-widget-compact', isCompactSourceType(key));
-    el.toggleClass('tod-widget-source-card', sourceCard);
+    el.classList.toggle('tod-widget-compact', isCompactSourceType(key));
+    el.classList.toggle('tod-widget-source-card', sourceCard);
     const controls = el.createDiv({ cls: 'tod-widget-controls tod-pill tod-pill-actions', attr: { role: 'group', 'aria-label': COPY.actions } });
     controls.id = `tod-controls-${crypto.randomUUID()}`;
     const actions = this.createItemControls(id, controls);
     const toolsToggle = iconButton(el, DESK_ACTION_ICONS.more, COPY.actions, () => {
       const opening = !el.hasClass('is-controls-open');
       for (const other of this.widgets.values()) this.closeItemControls(other);
-      el.toggleClass('is-controls-open', opening); toolsToggle.setAttribute('aria-expanded', String(opening));
+      el.classList.toggle('is-controls-open', opening); toolsToggle.setAttribute('aria-expanded', String(opening));
     });
     toolsToggle.addClass('tod-item-tools-toggle'); toolsToggle.type = 'button';
     toolsToggle.setAttribute('aria-expanded', 'false'); toolsToggle.setAttribute('aria-controls', controls.id);
@@ -1579,6 +1642,10 @@ class DeskView extends ItemView {
     const settings = this.plugin.settings;
     // Obsidian consults this flag for Quick Switcher, embedded Bases and native links.
     this.navigation = !settings.openNotesInNewTab;
+    if (change && !change.widgets.length && !change.layout && !change.pageHeading && !change.toolbarOnly) {
+      if (change.markers) this.deskItems.refreshMarkers();
+      return;
+    }
     const toolbarOrder = settings.toolbarOrder.join(',');
     // Preference changes cannot affect sources, headings, stack membership or layout.
     // A batch containing any other change takes the regular update path below.
@@ -1587,10 +1654,10 @@ class DeskView extends ItemView {
       this.controlTooltips.refresh();
       return;
     }
-    this.refreshQuickActions();
+    if (!change?.selectionOnly) this.refreshQuickActions();
     const owners = widgetStackOwners(settings);
-    const requested = change ? new Set(change.widgets) : null;
-    if (requested) {
+    const requested = change && !change.layout ? new Set(change.widgets) : null;
+    if (requested && !change?.selectionOnly) {
       for (const id of change!.widgets) for (const member of settings.widgets[id]?.members || []) requested.add(member);
       for (const id of [...requested]) { const owner = owners.get(id); if (owner) requested.add(owner); }
     }
@@ -1613,68 +1680,69 @@ class DeskView extends ItemView {
       const owner = owners.get(id);
       const parent = owner ? this.widgets.get(owner)?.body : this.widgetsEl;
       if (parent && widget.el.parentElement !== parent) parent.appendChild(widget.el);
-      widget.el.toggleClass('is-stack-member', !!owner);
+      widget.el.classList.toggle('is-stack-member', !!owner);
     }
-    for (const id of !change || change.layout ? settings.widgetOrder : requested || settings.widgetOrder) {
+    for (const id of requested || settings.widgetOrder) {
       const widget = this.widgets.get(id), config = settings.widgets[id];
       if (!widget || !config) continue;
-      const visible = isVisibleWidget(settings, id, owners);
-      widget.el.hidden = !visible;
+      const visible = isVisibleWidget(settings, id, owners), cover = isCoverWidget(config);
+      updateHidden(widget.el, !visible);
       widget.switcher?.render();
-      widget.heading.hidden = config.type === 'widget-stack' || isCoverWidget(config) || config.showHeading === false;
+      updateHidden(widget.heading, config.type === 'widget-stack' || cover || config.showHeading === false);
       // Covers own their heading inside the body; the same preference hides that whole row.
-      widget.el.toggleClass('is-heading-hidden', config.showHeading === false);
-      if (isCoverWidget(config) && config.showHeading === false) {
-        widget.el.setAttribute('aria-description', config.type === 'note'
+      widget.el.classList.toggle('is-heading-hidden', config.showHeading === false);
+      if (cover && config.showHeading === false) {
+        updateAttribute(widget.el, 'aria-description', config.type === 'note'
           ? 'Press Enter or Space to preview this note.' : 'Press Enter or Space to browse this collection.');
-        widget.el.setAttribute('aria-keyshortcuts', 'Enter Space');
+        updateAttribute(widget.el, 'aria-keyshortcuts', 'Enter Space');
       } else if (isCompactSourceType(config.type) || config.type === 'image') {
-        widget.el.setAttribute('aria-description', `Press Enter or Space to open this ${SOURCE_TYPES[config.type].name.toLowerCase()}.`);
-        widget.el.setAttribute('aria-keyshortcuts', 'Enter Space');
+        updateAttribute(widget.el, 'aria-description', `Press Enter or Space to open this ${SOURCE_TYPES[config.type].name.toLowerCase()}.`);
+        updateAttribute(widget.el, 'aria-keyshortcuts', 'Enter Space');
       } else {
         widget.el.removeAttribute('aria-description'); widget.el.removeAttribute('aria-keyshortcuts');
       }
+      // Share one lookup between the preview and the Open button.
+      const source = widget.source && visible ? this.plugin.resolveSource(config.type, config.path) : null;
       // Compact metadata can change without new content; its renderer preserves media.
-      if (widget.source && visible && (content || widget.source instanceof SourceCardWidget)) widget.source.render(config);
+      if (widget.source && visible && (content || widget.source instanceof SourceCardWidget)) widget.source.render(config, source);
       const owner = owners.get(id);
       if (!config.enabled || owner && !settings.widgets[owner]?.enabled) {
         this.plugin.sizePicker.closeWithin(widget.el);
         // Removed source previews must release their native watchers. Stack members
         // that are merely inactive stay mounted for seamless switching.
-        if (widget.source instanceof BaseWidget || widget.source instanceof SourceCardWidget) widget.source.render({ ...config, enabled: false });
+        if (widget.source instanceof BaseWidget || widget.source instanceof SourceCardWidget) widget.source.render({ ...config, enabled: false }, null);
         if (config.type === 'scratchpad' || config.type === 'daily') this.releaseEditor(config.type);
         if (widget.activity) { this.removeChild(widget.activity); widget.activity = undefined; }
       } else if (config.type === 'activity' && visible && !widget.activity) {
         widget.activity = this.addChild(new WritingHeatmap(this.plugin.activity, widget.body, () => this.plugin.daily.dateFormat));
       }
-      widget.el.dataset.columns = String(config.columns);
-      widget.el.dataset.rows = String(config.rows);
+      updateAttribute(widget.el, 'data-columns', String(config.columns));
+      updateAttribute(widget.el, 'data-rows', String(config.rows));
       const name = widgetName(config);
-      widget.el.setAttribute('aria-label', name);
+      updateAttribute(widget.el, 'aria-label', name);
       this.refreshItemControls(id, widget, toolbarOrder);
       if (isSourceWidgetType(config.type) || config.type === 'folder') {
-        updateText(widget.title, name); widget.el.setAttribute('aria-label', name);
+        updateText(widget.title, name);
         if (widget.titleButton) { updateTooltip(widget.titleButton, openSourceLabel(config.type)); widget.titleButton.removeAttribute('aria-label'); }
-        if (widget.openButton) {
-          const source = config.path === '/' ? this.app.vault.getRoot() : this.app.vault.getAbstractFileByPath(config.path);
-          widget.openButton.hidden = config.type === 'web' ? !sourceWebUrl(config.path) : config.type === 'folder' ? !(source instanceof TFolder) : !(source instanceof TFile && matchesSourceFile(config.type, source.extension));
+        if (widget.openButton && visible) {
+          updateHidden(widget.openButton, !source);
           updateTooltip(widget.openButton, openSourceLabel(config.type));
         }
-        if (config.type === 'base') widget.body.toggleClass('tod-base-controls-hidden', config.showBaseControls === false);
+        if (config.type === 'base') widget.body.classList.toggle('tod-base-controls-hidden', config.showBaseControls === false);
       }
       if (content && visible) widget.activity?.refresh();
     }
     if (!change || change.layout) this.widgetGrid.render();
-    if (change?.markers) this.deskItems.refreshMarkers();
-    if (!content) { this.controlTooltips.refresh(); return; }
-    if (!requested || change?.layout || requested.has('items')) this.deskItems.render();
+    if (content && (!requested || requested.has('items'))) this.deskItems.render(false, undefined, owners);
     else {
-      const items = new Set([...requested].flatMap(id => settings.widgets[id]?.itemId ? [settings.widgets[id].itemId] : []));
-      if (items.size) this.deskItems.render(false, items);
+      const items = content && requested ? new Set([...requested].flatMap(id => settings.widgets[id]?.itemId ? [settings.widgets[id].itemId] : [])) : null;
+      if (items?.size) this.deskItems.render(false, items, owners);
+      else if (change?.markers) this.deskItems.refreshMarkers();
     }
-    if (!requested || change?.layout || requested.has('recents')) this.renderRecents();
-    if (!requested || change?.layout || requested.has('scratchpad')) this.bindScratch();
-    if (!requested || change?.layout || requested.has('daily')) this.renderDaily();
+    if (!content) { this.controlTooltips.refresh(); return; }
+    if (!requested || requested.has('recents')) this.renderRecents();
+    if (!requested || requested.has('scratchpad')) this.bindScratch();
+    if (!requested || requested.has('daily')) this.renderDaily();
     // Content reconciliation may detach the hovered control. Validate after it,
     // so a removed card cannot leave its tooltip floating over the next one.
     this.controlTooltips.refresh();
@@ -1704,7 +1772,7 @@ class DeskView extends ItemView {
     const scroll = this.recentsEl.scrollTop;
     const existing = new Map(Array.from(this.recentsEl.querySelectorAll<HTMLElement>(':scope > .tod-recent')).map(row => [row.dataset.recentKey!, row] as const));
     const headings = new Map(Array.from(this.recentsEl.querySelectorAll<HTMLElement>(':scope > .tod-recents-date')).map(row => [row.dataset.day!, row] as const));
-    this.recentsEl.toggleClass('is-empty', !entries.length);
+    this.recentsEl.classList.toggle('is-empty', !entries.length);
     if (!entries.length) {
       this.recentsEl.removeAttribute('role'); this.recentsEl.empty(); new WidgetEmptyState(this.recentsEl, COPY.emptyRecents);
       if (focused) this.widgets.get('recents')?.el.focus({ preventScroll: true }); return;
@@ -1787,7 +1855,7 @@ class DeskView extends ItemView {
     const store = this.plugin.scratch, editor = this.scratchEditor ??= this.createEditor('scratchpad', 'Write a thought or paste a link…');
     editor.input.sync(store.body, this.plugin.settings.scratchPath, !store.loaded);
     updateText(editor.status, store.error || (store.conflict ? DRAFT_COPY.conflict : !store.loaded ? DRAFT_COPY.opening : store.dirty ? DRAFT_COPY.saving : ''));
-    editor.status.toggleClass('has-error', store.conflict || !!store.error);
+    editor.status.classList.toggle('has-error', store.conflict || !!store.error);
     if (store.conflict) {
       this.editorAction(editor, DRAFT_COPY.saveAsNewNote, () => { void this.plugin.saveScratchCopy(); });
     } else if (store.error && store.loaded) {
@@ -1803,7 +1871,7 @@ class DeskView extends ItemView {
       editor.actions.dataset.action = label; editor.actions.empty();
       if (run) editor.actions.createEl('button', { text: label, attr: { type: 'button' } });
     }
-    editor.status.toggleClass('has-no-actions', !editor.actions.childElementCount);
+    editor.status.classList.toggle('has-no-actions', !editor.actions.childElementCount);
     // The same retry label can recover either reading or saving; keep its action current.
     const button = editor.actions.firstElementChild as HTMLButtonElement | null;
     if (button) button.onclick = run ?? null;
@@ -1813,22 +1881,22 @@ class DeskView extends ItemView {
     const daily = this.plugin.daily, store = daily.store, editor = this.dailyEditor ??= this.createEditor('daily', 'Write in today’s note…');
     if (this.dailyDate) {
       const dateLabel = daily.displayName;
-      if (daily.displayDateTime) this.dailyDate.dateTime = daily.displayDateTime;
+      if (daily.displayDateTime) updateAttribute(this.dailyDate, 'datetime', daily.displayDateTime);
       else this.dailyDate.removeAttribute('datetime');
       updateText(this.dailyDate, dateLabel);
-      this.dailyDate.setAttribute('aria-label', dateLabel);
+      updateAttribute(this.dailyDate, 'aria-label', dateLabel);
       const openLabel = openSourceLabel('daily');
       updateTooltip(this.widgets.get('daily')!.titleButton!, openLabel);
       this.widgets.get('daily')!.titleButton!.removeAttribute('aria-label');
-      editor.openButton.setAttribute('aria-label', openLabel); updateTooltip(editor.openButton, openLabel);
+      updateAttribute(editor.openButton, 'aria-label', openLabel); updateTooltip(editor.openButton, openLabel);
     }
     const empty = editor.empty!;
-    empty.el.hidden = !!store;
-    editor.input.el.hidden = !store;
+    updateHidden(empty.el, !!store);
+    updateHidden(editor.input.el, !store);
     if (!store) {
       this.editorAction(editor);
       editor.input.sync('', daily.path, true);
-      empty.message.hidden = daily.available;
+      updateHidden(empty.message, daily.available);
       updateText(empty.message, daily.available ? '' : 'Turn on Daily notes to write here.');
       if (this.dailyCreateLabel) updateText(this.dailyCreateLabel, daily.available ? (daily.busy ? 'Creating…' : 'Create today’s note') : 'Open settings');
       const icon = daily.available ? 'plus' : 'settings-2';
@@ -1836,14 +1904,14 @@ class DeskView extends ItemView {
         setIcon(this.dailyCreateIcon, icon); this.dailyCreateIcon.dataset.icon = icon;
       }
       empty.button.disabled = daily.busy;
-      empty.el.setAttribute('aria-busy', String(daily.busy));
+      updateAttribute(empty.el, 'aria-busy', String(daily.busy));
       const error = daily.error === COPY.enableDailyNotes ? '' : daily.error;
       updateText(editor.status, error);
-      editor.status.toggleClass('has-error', !!error);
+      editor.status.classList.toggle('has-error', !!error);
     } else {
       editor.input.sync(store.body, daily.path, !store.loaded);
       updateText(editor.status, store.error || (store.conflict ? DRAFT_COPY.conflict : daily.error || (!store.loaded ? DRAFT_COPY.opening : store.dirty ? DRAFT_COPY.saving : '')));
-      editor.status.toggleClass('has-error', store.conflict || !!store.error || !!daily.error);
+      editor.status.classList.toggle('has-error', store.conflict || !!store.error || !!daily.error);
       if (store.conflict || (daily.error && store.dirty)) {
         this.editorAction(editor, DRAFT_COPY.saveAsNewNote, () => { void daily.saveCopy(); });
       } else if (store.error) {

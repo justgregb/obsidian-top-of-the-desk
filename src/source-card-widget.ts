@@ -1,9 +1,9 @@
-import { Component } from 'obsidian';
+import { Component, TFile } from 'obsidian';
 import { COPY } from './copy';
 import type DeskPlugin from './main';
 import { widgetName, type WidgetSettings } from './model';
-import { isCompactSourceType, matchesSourceFile, sourceWebSite, sourceWebUrl } from './source-types';
-import { updateText, updateTooltip } from './ui';
+import { isCompactSourceType, sourceWebSite } from './source-types';
+import { updateHidden, updateText, updateTooltip } from './ui';
 import { DeskAudioPlayer } from './audio-player';
 
 /** Lightweight source cards; images resize and only audio mounts a media control. */
@@ -13,12 +13,11 @@ export class SourceCardWidget extends Component {
   private site: HTMLElement | null = null;
   constructor(private plugin: DeskPlugin, private id: string, private body: HTMLElement) { super(); }
 
-  render(settings: WidgetSettings): void {
+  render(settings: WidgetSettings, source = this.plugin.resolveSource(settings.type, settings.path)): void {
     if (!isCompactSourceType(settings.type) && settings.type !== 'image') return;
-    const url = settings.type === 'web' ? sourceWebUrl(settings.path) : null;
-    const candidate = settings.type !== 'web' ? this.plugin.app.vault.getFileByPath(settings.path) : null;
-    const file = candidate && matchesSourceFile(settings.type, candidate.extension) ? candidate : null;
-    const available = settings.type === 'web' ? !!url : !!file;
+    const url = typeof source === 'string' ? source : null;
+    const file = source instanceof TFile ? source : null;
+    const available = !!source;
     const key = JSON.stringify([settings.type, settings.enabled, settings.path, available, settings.type === 'image' ? file?.stat.mtime : null]);
     if (key !== this.key) {
       this.key = key; this.releaseAudio(); this.body.empty(); this.site = null;
@@ -53,15 +52,16 @@ export class SourceCardWidget extends Component {
     if (this.site && url) {
       const site = sourceWebSite(url, widgetName(settings));
       updateText(this.site, site);
-      this.site.hidden = !site;
+      updateHidden(this.site, !site);
     }
     this.syncContent();
   }
   private syncContent(): void {
     const visible = Array.from(this.body.children).some(child => !child.hasAttribute('hidden'));
-    this.body.toggleClass('has-content', visible);
-    this.body.closest('.tod-widget')?.toggleClass('has-source-content', visible);
-    this.body.closest('.tod-widget')?.toggleClass('has-site-context', !!this.site && !this.site.hidden);
+    this.body.classList.toggle('has-content', visible);
+    const widget = this.body.closest('.tod-widget');
+    widget?.classList.toggle('has-source-content', visible);
+    widget?.classList.toggle('has-site-context', !!this.site && !this.site.hidden);
   }
   private releaseAudio(): void {
     if (!this.audio) return;
