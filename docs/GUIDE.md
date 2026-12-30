@@ -2,7 +2,7 @@
 
 A quiet Obsidian home for the files, websites, and writing tools you want within reach.
 
-Version **0.9.68** · Requires desktop Obsidian **1.14.4 or later**. Tested on macOS with Obsidian **1.16.2**. Mobile is excluded. Windows and Linux were not tested.
+Version **0.9.69** · Requires desktop Obsidian **1.14.4 or later**. Tested on macOS with Obsidian **1.16.2**. Mobile is excluded. Windows and Linux were not tested.
 
 ## Make it yours
 
@@ -27,11 +27,13 @@ Use **Add to desk**, drag from Obsidian’s Files sidebar or Bookmarks, or use t
 
 Canvases, PDFs, audio, and URLs have one fixed compact size. Other items offer **Resize** (diagonal arrows), a small grid for choosing width and height. Two compact items and their gap fit in one half-height space; two half-height items fit in one standard-height space. The desk adapts to one, two, or four columns.
 
-## Open notes in the desk tab
+## Open files in the desk tab
 
-By default, opening a note from the desk creates a new tab. Turn off **Settings → Top of the Desk → Navigation → Open notes in a new tab** to replace the desk with the note. Use **Back** to return to the desk. A pinned desk stays open. Use Cmd-click on macOS, Ctrl-click on Windows or Linux, or middle-click to open a separate tab.
+Turn off **Settings → Top of the Desk → Navigation → Open files in a new tab** to open files in the desk tab. Use **Back** to return to the desk. The setting is on by default. If you already changed **Open notes in a new tab**, your choice carries over.
 
-The setting applies to note cards and their preview arrows, stacks, folders, Recently opened, Daily note and Scratchpad. Clicking a note title still previews it. **Last worked on** still reuses an existing note tab when available. **Open desk → In new tabs** independently controls what appears when you create a blank tab.
+This works for notes, Bases, canvases, PDFs, images and audio. It also lets Obsidian reuse the active desk tab when you follow a link in an embedded Base or choose a file in Quick switcher.
+
+Pinned desks stay open. Cmd-click on macOS, Ctrl-click on Windows or Linux, or middle-click to open a separate tab. Clicking a note title still previews it. **Last worked on** still reuses an existing note tab when available. **Open desk → In new tabs** independently controls what appears when you create a blank tab.
 
 ## Arrange and group
 

@@ -28,7 +28,7 @@ Notes and folders have short previews. Bases keep their native view. Canvases, P
 2. Choose **Add to desk**, then select a file or folder. You can also paste a web address and press Enter.
 3. Drag headings to arrange the desk. Use **Edit** for names, appearance, and all other actions. Choose and reorder toolbar shortcuts in **Settings → Top of the Desk → Toolbar**. Select Edit alongside other shortcuts, or keep only Edit selected.
 
-Prefer to read notes in the desk tab? Turn off **Settings → Top of the Desk → Navigation → Open notes in a new tab**. Use **Back** to return to the desk.
+Prefer to open files in the desk tab? Turn off **Settings → Top of the Desk → Navigation → Open files in a new tab**. Use **Back** to return to the desk.
 
 Adding an item does not move its source. **Remove from desk** leaves the original file untouched. Items already on the desk stay searchable; selecting one shows you where it is.
 
@@ -50,7 +50,7 @@ Top of the Desk does not fetch website previews or add an external service. Webs
 
 Download `main.js`, `manifest.json`, and `styles.css` from the [GitHub release](https://github.com/justgregb/obsidian-top-of-the-desk/releases/latest). Put the three files in `.obsidian/plugins/top-of-the-desk/` inside your vault, then enable **Top of the Desk** in Community plugins. To update, replace those three files and reload the plugin; keep your existing `data.json`.
 
-Version **0.9.68** requires desktop Obsidian **1.14.4 or later**. We tested Daily note lookup on macOS with Obsidian 1.16.2. Windows and Linux have not been tested. Mobile is excluded from this release. It is not yet listed in the Community directory.
+Version **0.9.69** requires desktop Obsidian **1.14.4 or later**. We tested file navigation on macOS with Obsidian 1.16.2. Windows and Linux have not been tested. Mobile is excluded from this release. It is not yet listed in the Community directory.
 
 ## Development
 

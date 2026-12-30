@@ -930,11 +930,10 @@ export default class DeskPlugin extends Plugin {
     if (!file) { new Notice('This file is no longer available.'); return; }
     try {
       const pane = Keymap.isModEvent(event);
-      const fromDesk = !!desk && file.extension.toLowerCase() === 'md';
       // A delayed open (for example after flushing a draft) must never replace a different view.
-      const reuse = fromDesk && !pane && !this.settings.openNotesInNewTab &&
+      const reuse = desk?.navigation && !pane &&
         desk.leaf.view === desk && desk.containerEl.isConnected && !desk.leaf.getViewState().pinned;
-      const leaf = reuse ? desk.leaf : this.app.workspace.getLeaf(pane || (fromDesk ? 'tab' : false));
+      const leaf = reuse ? desk.leaf : this.app.workspace.getLeaf(pane || (desk ? 'tab' : false));
       await leaf.openFile(file, reuse ? { active: true } : undefined);
     } catch (error) {
       console.error('Top of the Desk: could not open file', error);
@@ -1343,7 +1342,7 @@ class DeskView extends ItemView {
     if (config.type === 'web') {
       if (config.path) void this.plugin.webHistory.open(config.path, event); else this.plugin.configureWidget(id);
     } else if (isFileWidgetType(config.type)) {
-      if (config.path) void this.plugin.openPath(config.path, event);
+      if (config.path) void this.plugin.openPath(config.path, event, this);
       else this.plugin.configureWidget(id);
     } else if (config.type === 'folder') void this.plugin.revealFolder(config.path);
     else if (config.type === 'daily') void this.plugin.daily.open(file => this.plugin.openPath(file.path, event, this));
@@ -1578,6 +1577,8 @@ class DeskView extends ItemView {
   update(change?: DeskUpdate): void {
     if (!this.shell || this.closed) return;
     const settings = this.plugin.settings;
+    // Obsidian consults this flag for Quick Switcher, embedded Bases and native links.
+    this.navigation = !settings.openNotesInNewTab;
     const toolbarOrder = settings.toolbarOrder.join(',');
     // Preference changes cannot affect sources, headings, stack membership or layout.
     // A batch containing any other change takes the regular update path below.
@@ -1892,8 +1893,8 @@ class DeskSettingTab extends PluginSettingTab {
         } },
       ] },
       { type: 'group', heading: 'Navigation', items: [
-        { name: 'Open notes in a new tab', aliases: ['Open notes in the same tab'],
-          desc: 'Turn off to open notes in the desk tab. Pinned desks always stay open.',
+        { name: 'Open files in a new tab', aliases: ['Open notes in a new tab', 'Open files in the same tab', 'Quick switcher'],
+          desc: 'Turn off to open files in the desk tab, including links in Bases and Quick switcher results. Pinned desks stay open.',
           render: setting => {
             setting.addToggle(toggle => toggle.setValue(plugin.settings.openNotesInNewTab).onChange(value => {
               plugin.settings.openNotesInNewTab = value; plugin.changed({ widgets: [], content: false });

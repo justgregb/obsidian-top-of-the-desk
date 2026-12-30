@@ -122,6 +122,7 @@ export interface DeskSettings {
   putAwayItems: DeskItem[];
   openOnStartup: boolean;
   openOnNewTab: boolean;
+  /** Keep the original key so existing desks retain their file-opening preference. */
   openNotesInNewTab: boolean;
   pageTitle: string;
   scratchPath: string;

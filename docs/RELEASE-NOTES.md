@@ -1,7 +1,9 @@
-# Top of the Desk 0.9.68
+# Top of the Desk 0.9.69
 
-Daily note no longer scans every Markdown file when it can’t find today’s note. It checks the configured path and folder, including differences in capitalization. If you haven’t created today’s note yet, the desk remembers that result until the expected path changes or a file or folder is created, renamed or deleted.
+You can now open Bases, canvases, PDFs, images and audio in the desk tab. This also works when you choose a file in Quick switcher with the desk active or follow a link inside an embedded Base.
 
-**Add to desk** still uses the vault’s file and folder index so you can search across the vault. The vault enumeration recommendation may still appear.
+Go to **Settings → Top of the Desk → Navigation** and turn off **Open files in a new tab**. If you already turned off **Open notes in a new tab**, your preference carries over.
+
+Use **Back** to return to the desk. Pinned desks stay open. To open a file separately, Cmd-click on macOS, Ctrl-click on Windows or Linux, or middle-click.
 
 Requires desktop Obsidian 1.14.4 or later. To update manually, replace `main.js`, `manifest.json` and `styles.css`, then reload the plugin. Keep your existing `data.json`.
